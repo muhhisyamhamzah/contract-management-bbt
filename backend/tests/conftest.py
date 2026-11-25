@@ -113,6 +113,14 @@ def isi_folder(folder) -> list:
 
 
 @pytest.fixture
+def token_wahyu(buat_akun, klien):
+    """Header Authorization untuk akun pengguna Wahyu Contoh yang baru dibuat."""
+    buat_akun()
+    r = klien.post("/api/auth/masuk", json={"email": "wahyu.contoh@bbt.go.id", "sandi": SANDI_CONTOH})
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+@pytest.fixture
 def klien():
     from app.main import app
 

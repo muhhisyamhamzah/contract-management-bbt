@@ -1,4 +1,5 @@
 """Bentuk data masuk dan keluar API. Field camelCase, sama dengan src/types/kontrak.ts."""
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -60,3 +61,55 @@ class IsianGantiSandi(SkemaDasar):
     sandi_lama: str = Field(max_length=200)
     # Minimal 8 karakter, sama dengan MIN_PANJANG_SANDI di frontend. Batas 72 byte dicek di router.
     sandi_baru: str = Field(min_length=8, max_length=200)
+
+
+# --- Kontrak dan dokumen (fase 3A) ---
+
+
+class KetentuanSkema(SkemaDasar):
+    pengakhiran: str = Field(default="", max_length=10000)
+    denda: str = Field(default="", max_length=10000)
+    jaminan: str = Field(default="", max_length=10000)
+    keterangan: str = Field(default="", max_length=10000)
+
+
+class DokumenKeluar(SkemaDasar):
+    """Padanan tipe Dokumen, tanpa url (tautan diminta terpisah karena cepat kedaluwarsa)."""
+
+    id: str
+    nama: str
+    jenis: Literal["PKS utama", "Adendum", "BAST", "Lainnya"]
+    ukuran: int
+    tanggal: str
+    versi: dict | None = None
+
+
+class KontrakKeluar(SkemaDasar):
+    id: str
+    nama: str
+    penyedia: str
+    nomor_pks: str
+    tanggal_pks: str
+    tanggal_mulai: str
+    tanggal_berakhir: str
+    nilai: int
+    ketentuan: KetentuanSkema
+    perpanjangan: Literal["belum", "proses", "diperpanjang", "tidak"]
+    dokumen: list[DokumenKeluar]
+    ditandai_selesai: bool
+    keterangan_selesai: str
+    # Naik setiap kali kontrak diubah. Dikirim balik saat mengubah (rancangan bagian 5).
+    revisi: int
+
+
+class IsianKontrakBaru(SkemaDasar):
+    """Kontrak baru. Teks kosong dicek di router (pesan sama dengan formKontrak.ts). Perpanjangan selalu 'belum'."""
+
+    nama: str = Field(max_length=300)
+    penyedia: str = Field(max_length=300)
+    nomor_pks: str = Field(max_length=100)
+    tanggal_pks: date
+    tanggal_mulai: date
+    tanggal_berakhir: date
+    nilai: int
+    ketentuan: KetentuanSkema = Field(default_factory=KetentuanSkema)
