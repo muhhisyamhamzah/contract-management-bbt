@@ -28,7 +28,7 @@ backend/
     batas_masuk.py         pembatasan percobaan masuk
     deps.py                akun_masuk(), wajib_admin()
     riwayat.py             catat_riwayat(), dipanggil di setiap perubahan
-    berkas.py              unggah/hapus/tautan R2
+    berkas.py              simpan/hapus file + tautan bertanda tangan (disk server sekarang, R2 di fase 4)
     versi.py               simpan versi kontrak di PKS/adendum (padanan src/lib/versiKontrak.ts)
     pengingat.py           jadwal 3-2-1 bulan + pengiriman (padanan TAHAP_PENGINGAT_BULAN)
     routers/  auth.py kontrak.py dokumen.py akun.py riwayat.py notifikasi.py push.py
@@ -121,7 +121,7 @@ Indeks: `tanggal_berakhir` (pengingat). [TERBUKA] Termin pembayaran **tidak** di
 | ukuran | bigint | byte |
 | tipe_isi | varchar | content-type dari unggahan |
 | tanggal | date | tanggal unggah |
-| kunci_r2 | varchar unik | `kontrak/{kontrakId}/{uuid}`; nama asli tidak dipakai di kunci |
+| kunci_berkas | varchar unik | `kontrak/{kontrakId}/{uuid}`; nama asli tidak dipakai di kunci. (Dulu `kunci_r2`; sampai fase 4 file ada di disk server.) |
 | versi | jsonb null | isi `VersiKontrak` saat dokumen ini berlaku (lihat bagian 5) |
 | diunggah_oleh | FK akun null, ON DELETE SET NULL | |
 
@@ -139,7 +139,7 @@ rincian (teks), kontrak_id (FK null, ON DELETE SET NULL). Indeks: `waktu desc`, 
 
 **langganan_push**: akun_id, endpoint (unik), p256dh, auth, dibuat_pada. Sama dengan Sismon.
 
-**kunci_idempotensi**: kunci (PK), akun_id, hash_permintaan, keadaan (`berjalan`/`selesai`), jawaban (jsonb), dibuat_pada.
+**kunci_idempotensi**: PK (akun_id, kunci), hash_permintaan, keadaan (`berjalan`/`selesai`), jawaban (jsonb), dibuat_pada.
 Dihapus setelah 7 hari (bagian 5).
 
 ## 4. Daftar endpoint
@@ -168,18 +168,19 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 |---|---|---|---|---|
 | GET | `/kontrak` | login | → `Kontrak[]` | daftar, Beranda |
 | GET | `/kontrak/{id}` | login | → `Kontrak` | Detail |
-| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (opsional) → 201 `Kontrak` | `simpanKontrak(_, true)` |
+| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (**wajib**, CLAUDE.md) → 201 `Kontrak` | `simpanKontrak(_, true)` |
 | PATCH | `/kontrak/{id}` | login | `{revisi, ...field yang berubah}` → `Kontrak` | `simpanKontrak(_, false)` tanpa file baru |
 | POST | `/kontrak/{id}/pks` | login | multipart: `data` (JSON, berisi `revisi`) + `filePks` → `Kontrak` | `simpanKontrak` dengan PKS pengganti |
 | DELETE | `/kontrak/{id}` | login | → 204 | `hapusKontrak` |
 | POST | `/kontrak/{id}/selesai` | login | `{keterangan}` → `Kontrak` | `tandaiSelesai` |
 | POST | `/kontrak/{id}/buka-kembali` | login | → `Kontrak` | `bukaKembaliKontrak` |
-| POST | `/kontrak/{id}/adendum` | login | multipart: `file`, `tanggalBerakhir`, `nilai`, `revisi` → `Kontrak` | `catatAdendum` |
+| POST | `/kontrak/{id}/adendum` | login | multipart: `data` (JSON `{revisi, tanggalAdendum, tanggalBerakhir, nilai}`) + `file` → `Kontrak` | `catatAdendum` |
 
 - **`GET /kontrak` sengaja tanpa pembagian halaman.** Beranda menghitung ringkasan dari semua kontrak, sementara
   filter, urutan, dan pembagian halaman sudah ada di frontend dan tersimpan di alamat. Perkiraan jumlahnya ratusan
   kontrak. Kalau suatu hari lebih dari 2.000, ditambahkan `?hal=&per=` sebagai parameter opsional, tanpa mengubah
   bentuk jawaban lama.
+- `Kontrak` membawa `revisi` (bagian 5). `Kontrak.dokumen` urut `(tanggal, id)`, sama dengan `urutkanDokumen`.
 - `Kontrak.dokumen` ikut dikirim tanpa `url`. Tautan file diminta terpisah (lihat Dokumen), karena tautan bertanda
   tangan cepat kedaluwarsa.
 - `selesai` juga mengubah perpanjangan `belum`/`proses` menjadi `tidak`; `buka-kembali` mengembalikan `tidak` menjadi
@@ -193,6 +194,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 |---|---|---|---|---|
 | POST | `/kontrak/{id}/dokumen` | login | multipart: `file`, `jenis` → 201 `Dokumen` | `tambahDokumen` |
 | GET | `/dokumen/{id}/tautan?unduh=true` | login | → `{url, berlakuSampai}` | pratinjau dan unduh |
+| GET | `/berkas/{id}?sampai=&unduh=&tanda=` | tanpa login (tautan bertanda tangan) | → isi file | `url` dari tautan |
 
 - File dikirim **lewat backend** (bukan langsung ke R2), seperti Sismon. Dengan cara ini ukuran dan jenis file bisa
   dicek di satu tempat, dan tidak ada file yatim kalau penyimpanan ke database gagal.
@@ -307,7 +309,9 @@ ASAL_FRONTEND=https://...   # CORS
    untuk masuk dihapus (website wajib backend). Kontrak, daftar akun, riwayat, dan email pengingat di website masih
    data contoh di memori sampai langkah 3 dan 5.
 3. Kontrak: GET, POST, PATCH, DELETE, selesai, buka kembali, riwayat. Frontend: Beranda, Kontrak, Detail, form.
-4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi.
+   **Backend sudah (25 Nov 2026, rencana 3A)**, termasuk dokumen, adendum, versi, dan Idempotency-Key dari langkah 4,
+   dengan file di disk server (keputusan Hisyam). Frontend menyusul di rencana 3B.
+4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi. Sisa: pindah penyimpanan dari disk ke R2.
 5. Akun (admin) dan Profil.
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email.
 7. `KONTRAK-API.md` final dan uji ujung ke ujung.

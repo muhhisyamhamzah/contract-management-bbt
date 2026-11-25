@@ -14,7 +14,19 @@ cp .env.contoh .env                                    # lalu isi; .env TIDAK PE
 .venv/bin/uvicorn app.main:app --reload --port 8000    # dokumentasi API: http://localhost:8000/docs
 ```
 
-Tambahkan `--contoh` pada `seed.py` untuk akun contoh fiktif (sandi `contoh123`). Hanya untuk database pengembangan.
+Tambahkan `--contoh` pada `seed.py` untuk akun contoh fiktif (sandi `contoh123`) dan 9 kontrak contoh fiktif beserta
+file PDF contohnya. Hanya untuk database pengembangan. Aman diulang: email dan nomor PKS yang sudah ada dilewati.
+
+## File kontrak (folder `berkas/`)
+
+Sampai fase 4, file PKS, adendum, dan BAST disimpan di folder `backend/berkas/` di server (bisa diganti lewat
+`FOLDER_BERKAS`). Folder ini **tidak di-commit** dan **wajib ikut dicadangkan** bersama database: database hanya
+menyimpan keterangan file, isinya ada di folder ini. Fase 4 memindahkannya ke Cloudflare R2 tanpa mengubah API.
+
+- Batas ukuran satu file: `MAKS_UKURAN_BERKAS_MB` (bawaan 25, [ASUMSI] sampai atasan menetapkan).
+- Tautan pratinjau dan unduh berlaku `TAUTAN_MENIT` menit (bawaan 10), ditandatangani dengan `JWT_SECRET`.
+- Nama file asli tidak dipakai di disk (kunci acak `kontrak/{id}/{uuid}`). Selain PDF dan gambar biasa, file selalu
+  diunduh sebagai lampiran supaya tidak dijalankan di browser.
 
 ## Uji
 
@@ -28,4 +40,4 @@ alamat itu sama dengan `DATABASE_URL`.
 ## Pindah ke server perusahaan
 
 Kode tidak berubah. Isi `.env` server dengan alamat PostgreSQL dari tim IT, lalu jalankan `alembic upgrade head` dan
-`seed.py` (tanpa `--contoh`).
+`seed.py` (tanpa `--contoh`). Pindahkan juga isi folder `berkas/` (sampai fase 4 memakai R2).
