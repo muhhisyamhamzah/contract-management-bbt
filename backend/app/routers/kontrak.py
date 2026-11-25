@@ -6,13 +6,13 @@ src/lib/formKontrak.ts, supaya pesan di website dan dari server tidak berbeda.
 import logging
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, Request, UploadFile
 from fastapi import Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import berkas
+from app import berkas, idempotensi
 from app.database import ambil_db
 from app.deps import akun_masuk
 from app.format import format_rupiah, format_tanggal_singkat, hari_ini
@@ -22,6 +22,7 @@ from app.riwayat import catat_riwayat
 from app.schemas import DokumenKeluar, IsianAdendum, IsianKontrakBaru, IsianSelesai, IsianUbahKontrak, KontrakKeluar
 from app.tampil import ke_dokumen, ke_kontrak
 from app.unggahan import BerkasMasuk, baca_berkas, baca_data, galat_isian
+from app.idempotensi import dijaga, hash_permintaan, klaim, selesaikan
 from app.versi import JENIS_BERVERSI, ambil_versi, simpan_versi_berlaku
 
 log = logging.getLogger(__name__)
@@ -167,8 +168,10 @@ def detail(id: int, db: Session = Depends(ambil_db), _: Akun = Depends(akun_masu
 
 @router.post("", status_code=201, response_model=KontrakKeluar, response_model_exclude_none=True)
 def tambah(
+    request: Request,
     data: str | None = Form(None),
     filePks: UploadFile | None = File(None),  # noqa: N803 (nama field sama dengan frontend)
+    kunci_ulang: str | None = Header(None, alias="Idempotency-Key"),
     db: Session = Depends(ambil_db),
     akun: Akun = Depends(akun_masuk),
 ):
@@ -178,44 +181,51 @@ def tambah(
     if galat:
         raise galat_isian(galat)
     masuk = baca_berkas(filePks, "filePks", "Unggah file PKS sebagai bukti kontrak.")
-    cek_nomor_unik(db, nomor, None)
+    # Klaim sebelum cek nomor: ulangan dari permintaan yang sudah berhasil harus mendapat jawaban pertama, bukan 409.
+    ulang = klaim(db, akun.id, kunci_ulang, hash_permintaan("POST", request.url.path, data or "", masuk.sha256))
+    if ulang is not None:
+        return ulang
 
-    kunci: str | None = None
-    try:
-        k = Kontrak(
-            nama=nama,
-            penyedia=penyedia,
-            nomor_pks=nomor,
-            tanggal_pks=isi.tanggal_pks,
-            tanggal_mulai=isi.tanggal_mulai,
-            tanggal_berakhir=isi.tanggal_berakhir,
-            nilai=isi.nilai,
-            ketentuan_pengakhiran=isi.ketentuan.pengakhiran.strip(),
-            ketentuan_denda=isi.ketentuan.denda.strip(),
-            ketentuan_jaminan=isi.ketentuan.jaminan.strip(),
-            ketentuan_keterangan=isi.ketentuan.keterangan.strip(),
-            perpanjangan="belum",
-            ditandai_selesai=False,
-            keterangan_selesai="",
-            revisi=1,
-            dokumen=[],
-        )
-        db.add(k)
-        db.flush()
-        d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun)
-        # PKS awal menyimpan data kontrak yang berlaku sejak PKS itu.
-        d.versi = ambil_versi(k)
-        catat_riwayat(db, akun, "tambah", f'Menambah kontrak "{nama}"', k.id)
-        db.commit()
-    except Exception as e:
-        db.rollback()
-        if kunci:
-            berkas.hapus_berkas(kunci)
-        if isinstance(e, IntegrityError):
-            raise galat_integritas(db, e, nomor) from None
-        raise
-    db.refresh(k)
-    return ke_kontrak(k)
+    with dijaga(akun.id, kunci_ulang):
+        cek_nomor_unik(db, nomor, None)
+        kunci: str | None = None
+        try:
+            k = Kontrak(
+                nama=nama,
+                penyedia=penyedia,
+                nomor_pks=nomor,
+                tanggal_pks=isi.tanggal_pks,
+                tanggal_mulai=isi.tanggal_mulai,
+                tanggal_berakhir=isi.tanggal_berakhir,
+                nilai=isi.nilai,
+                ketentuan_pengakhiran=isi.ketentuan.pengakhiran.strip(),
+                ketentuan_denda=isi.ketentuan.denda.strip(),
+                ketentuan_jaminan=isi.ketentuan.jaminan.strip(),
+                ketentuan_keterangan=isi.ketentuan.keterangan.strip(),
+                perpanjangan="belum",
+                ditandai_selesai=False,
+                keterangan_selesai="",
+                revisi=1,
+                dokumen=[],
+            )
+            db.add(k)
+            db.flush()
+            d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun)
+            # PKS awal menyimpan data kontrak yang berlaku sejak PKS itu.
+            d.versi = ambil_versi(k)
+            catat_riwayat(db, akun, "tambah", f'Menambah kontrak "{nama}"', k.id)
+            db.flush()
+            keluar = ke_kontrak(k)
+            selesaikan(db, akun.id, kunci_ulang, 201, keluar.model_dump(mode="json", by_alias=True, exclude_none=True))
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            if kunci:
+                berkas.hapus_berkas(kunci)
+            if isinstance(e, IntegrityError):
+                raise galat_integritas(db, e, nomor) from None
+            raise
+    return keluar
 
 
 @router.patch("/{id}", response_model=KontrakKeluar, response_model_exclude_none=True)
@@ -335,8 +345,10 @@ def buka_kembali(id: int, db: Session = Depends(ambil_db), akun: Akun = Depends(
 @router.post("/{id}/dokumen", status_code=201, response_model=DokumenKeluar, response_model_exclude_none=True)
 def unggah_dokumen(
     id: int,
+    request: Request,
     jenis: str | None = Form(None),
     file: UploadFile | None = File(None),
+    kunci_ulang: str | None = Header(None, alias="Idempotency-Key"),
     db: Session = Depends(ambil_db),
     akun: Akun = Depends(akun_masuk),
 ):
@@ -344,79 +356,98 @@ def unggah_dokumen(
     if jenis not in JENIS_DOKUMEN:
         raise galat_isian({"jenis": "Pilih jenis dokumen: PKS utama, Adendum, BAST, atau Lainnya."})
     masuk = baca_berkas(file, "file", "Pilih file yang akan diunggah.")
-    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    ulang = klaim(db, akun.id, kunci_ulang, hash_permintaan("POST", request.url.path, "", masuk.sha256, jenis))
+    if ulang is not None:
+        return ulang
 
-    kunci: str | None = None
-    try:
-        if jenis in JENIS_BERVERSI:
-            simpan_versi_berlaku(k)
-        d, kunci = simpan_dokumen_baru(db, k, masuk, jenis, akun)
-        if jenis in JENIS_BERVERSI:
-            d.versi = ambil_versi(k)
-        naikkan_revisi(k)
-        catat_riwayat(db, akun, "unggah", f'Mengunggah {masuk.nama} ke "{k.nama}"', k.id)
-        db.commit()
-    except Exception:
-        db.rollback()
-        if kunci:
-            berkas.hapus_berkas(kunci)
-        raise
-    db.refresh(d)
-    return ke_dokumen(d)
+    with dijaga(akun.id, kunci_ulang):
+        k = ambil_kontrak_atau_404(db, id, kunci=True)
+        kunci: str | None = None
+        try:
+            if jenis in JENIS_BERVERSI:
+                simpan_versi_berlaku(k)
+            d, kunci = simpan_dokumen_baru(db, k, masuk, jenis, akun)
+            if jenis in JENIS_BERVERSI:
+                d.versi = ambil_versi(k)
+            naikkan_revisi(k)
+            catat_riwayat(db, akun, "unggah", f'Mengunggah {masuk.nama} ke "{k.nama}"', k.id)
+            db.flush()
+            keluar = ke_dokumen(d)
+            selesaikan(db, akun.id, kunci_ulang, 201, keluar.model_dump(mode="json", by_alias=True, exclude_none=True))
+            db.commit()
+        except Exception:
+            db.rollback()
+            if kunci:
+                berkas.hapus_berkas(kunci)
+            raise
+    return keluar
 
 
 @router.post("/{id}/adendum", response_model=KontrakKeluar, response_model_exclude_none=True)
 def catat_adendum(
     id: int,
+    request: Request,
     data: str | None = Form(None),
     file: UploadFile | None = File(None),
+    kunci_ulang: str | None = Header(None, alias="Idempotency-Key"),
     db: Session = Depends(ambil_db),
     akun: Akun = Depends(akun_masuk),
 ):
     """Adendum perpanjangan dalam satu transaksi: versi lama disimpan, file masuk sebagai dokumen Adendum,
     akhir kontrak dan nilai diganti, perpanjangan menjadi "diperpanjang", riwayat dicatat."""
     isi = baca_data(data, IsianAdendum)
-    k = ambil_kontrak_atau_404(db, id, kunci=True)
-    cek_revisi(k, isi.revisi)
-    galat: dict[str, str] = {}
-    if isi.tanggal_berakhir <= k.tanggal_berakhir:
-        galat["tanggalBerakhir"] = (
-            f"Harus setelah akhir kontrak sekarang ({format_tanggal_singkat(k.tanggal_berakhir)}). "
-            "Kalau adendum tidak memperpanjang, unggah filenya lewat kartu Dokumen di halaman detail."
-        )
-    if isi.nilai <= 0:
-        galat["nilai"] = "Isi nilai kontrak dalam rupiah, lebih dari 0."
-    elif isi.nilai > NILAI_MAKS:
-        galat["nilai"] = "Nilai kontrak paling banyak 15 digit."
-    if galat:
-        raise galat_isian(galat)
     masuk = baca_berkas(file, "file", "Unggah file adendum.")
+    # Klaim sebelum cek revisi: ulangan dari adendum yang sudah tersimpan (revisi sudah naik) mendapat jawaban pertama.
+    ulang = klaim(db, akun.id, kunci_ulang, hash_permintaan("POST", request.url.path, data or "", masuk.sha256))
+    if ulang is not None:
+        return ulang
 
-    ke = sum(1 for d in k.dokumen if d.jenis == "Adendum") + 1
-    akhir_lama, nilai_lama = k.tanggal_berakhir, k.nilai
-    kunci: str | None = None
-    try:
-        simpan_versi_berlaku(k)
-        k.tanggal_berakhir, k.nilai, k.perpanjangan = isi.tanggal_berakhir, isi.nilai, "diperpanjang"
-        d, kunci = simpan_dokumen_baru(db, k, masuk, "Adendum", akun, tanggal=isi.tanggal_adendum)
-        d.versi = ambil_versi(k)
-        naikkan_revisi(k)
-        perubahan_nilai = (
-            f", nilai {format_rupiah(nilai_lama)} menjadi {format_rupiah(isi.nilai)}" if isi.nilai != nilai_lama else ""
-        )
-        catat_riwayat(
-            db,
-            akun,
-            "ubah",
-            f'Mencatat adendum ke-{ke} "{k.nama}": akhir kontrak {format_tanggal_singkat(akhir_lama)} menjadi '
-            f"{format_tanggal_singkat(isi.tanggal_berakhir)}{perubahan_nilai}",
-            k.id,
-        )
-        db.commit()
-    except Exception:
-        db.rollback()
-        if kunci:
-            berkas.hapus_berkas(kunci)
-        raise
-    db.refresh(k)
-    return ke_kontrak(k)
+    with dijaga(akun.id, kunci_ulang):
+        k = ambil_kontrak_atau_404(db, id, kunci=True)
+        cek_revisi(k, isi.revisi)
+        galat: dict[str, str] = {}
+        if isi.tanggal_berakhir <= k.tanggal_berakhir:
+            galat["tanggalBerakhir"] = (
+                f"Harus setelah akhir kontrak sekarang ({format_tanggal_singkat(k.tanggal_berakhir)}). "
+                "Kalau adendum tidak memperpanjang, unggah filenya lewat kartu Dokumen di halaman detail."
+            )
+        if isi.nilai <= 0:
+            galat["nilai"] = "Isi nilai kontrak dalam rupiah, lebih dari 0."
+        elif isi.nilai > NILAI_MAKS:
+            galat["nilai"] = "Nilai kontrak paling banyak 15 digit."
+        if galat:
+            raise galat_isian(galat)
+
+        ke = sum(1 for d in k.dokumen if d.jenis == "Adendum") + 1
+        akhir_lama, nilai_lama = k.tanggal_berakhir, k.nilai
+        kunci: str | None = None
+        try:
+            simpan_versi_berlaku(k)
+            k.tanggal_berakhir, k.nilai, k.perpanjangan = isi.tanggal_berakhir, isi.nilai, "diperpanjang"
+            d, kunci = simpan_dokumen_baru(db, k, masuk, "Adendum", akun, tanggal=isi.tanggal_adendum)
+            d.versi = ambil_versi(k)
+            naikkan_revisi(k)
+            perubahan_nilai = (
+                f", nilai {format_rupiah(nilai_lama)} menjadi {format_rupiah(isi.nilai)}"
+                if isi.nilai != nilai_lama
+                else ""
+            )
+            catat_riwayat(
+                db,
+                akun,
+                "ubah",
+                f'Mencatat adendum ke-{ke} "{k.nama}": akhir kontrak {format_tanggal_singkat(akhir_lama)} menjadi '
+                f"{format_tanggal_singkat(isi.tanggal_berakhir)}{perubahan_nilai}",
+                k.id,
+            )
+            db.flush()
+            db.refresh(k)
+            keluar = ke_kontrak(k)
+            selesaikan(db, akun.id, kunci_ulang, 200, keluar.model_dump(mode="json", by_alias=True, exclude_none=True))
+            db.commit()
+        except Exception:
+            db.rollback()
+            if kunci:
+                berkas.hapus_berkas(kunci)
+            raise
+    return keluar
