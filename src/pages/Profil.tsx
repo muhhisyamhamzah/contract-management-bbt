@@ -15,7 +15,7 @@ import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
 import KepalaHalaman from '../components/KepalaHalaman'
 import { alamatPengingat } from '../lib/akun'
-import { pesanGalat, pesanKolom } from '../lib/api'
+import { pesanGalat, pesanKolom, sesiBerganti } from '../lib/api'
 import { MIN_PANJANG_SANDI, useData, usePengguna } from '../lib/data'
 import { inisial } from '../lib/format'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -174,6 +174,8 @@ function DataDiri() {
     } catch (e) {
       // Galat per kotak ditaruh di bawah kotaknya; galat lain (server mati, sesi habis) lewat toast.
       // Isian tetap utuh supaya bisa dicoba lagi.
+      // Sudah Keluar (atau sesi lain) selagi menunggu: jawaban ini milik sesi lama, tidak perlu pesan.
+      if (sesiBerganti(e)) return
       const dariServer = { nama: pesanKolom(e, 'nama'), jabatan: pesanKolom(e, 'jabatan') }
       setGalatServer(dariServer)
       if (dariServer.nama || dariServer.jabatan) {
@@ -315,6 +317,8 @@ function KeamananAkun() {
       await gantiSandi(isi.lama, isi.baru)
     } catch (e) {
       // Sandi saat ini salah (kolom sandiLama) atau sandi baru ditolak server (kolom sandiBaru, misalnya terlalu panjang).
+      // Sudah Keluar (atau sesi lain) selagi menunggu: jawaban ini milik sesi lama, tidak perlu pesan.
+      if (sesiBerganti(e)) return
       const lama = pesanKolom(e, 'sandiLama')
       const baru = pesanKolom(e, 'sandiBaru')
       if (lama || baru) {

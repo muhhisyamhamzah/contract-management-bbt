@@ -3,12 +3,14 @@ import {
   API_URL,
   GalatApi,
   PESAN_TANPA_SERVER,
+  PESAN_WAKTU_HABIS,
   ambilToken,
   api,
   hapusToken,
   pesanGalat,
   pesanKolom,
   saatSesiHabis,
+  sesiBerganti,
   simpanToken,
 } from './api'
 
@@ -140,6 +142,51 @@ describe('api()', () => {
     fetchPalsu.mockResolvedValue(jawabJson(401, { detail: 'Sesi berakhir.', kode: 'PERLU_MASUK' }))
     await api('/api/auth/saya').catch(() => {})
     expect(dengar).not.toHaveBeenCalled()
+  })
+})
+
+describe('sesi berganti dan batas waktu (tinjauan akhir)', () => {
+  it('jawaban yang tiba setelah token berganti (misalnya Keluar) dibuang dengan kode SESI_BERGANTI', async () => {
+    simpanToken('tkn-a')
+    let selesai!: (r: Response) => void
+    fetchPalsu.mockReturnValue(new Promise<Response>((r) => (selesai = r)))
+    const janji = api('/api/auth/ganti-sandi', 'POST', {}).catch((x) => x)
+    hapusToken() // pengguna menekan Keluar selagi permintaan berjalan
+    selesai(jawabJson(200, { token: 'tkn-baru-milik-sesi-lama' }))
+    const e = await janji
+    expect(e).toBeInstanceOf(GalatApi)
+    expect((e as GalatApi).kode).toBe('SESI_BERGANTI')
+    expect(sesiBerganti(e)).toBe(true)
+    expect(sesiBerganti(new GalatApi(401, { kode: 'PERLU_MASUK' }))).toBe(false)
+    expect(ambilToken()).toBeNull()
+  })
+
+  it('401 untuk token lama setelah orang lain masuk tidak memanggil pendengar sesi habis dan tidak menghapus token baru', async () => {
+    simpanToken('tkn-lama')
+    const dengar = vi.fn()
+    const berhenti = saatSesiHabis(dengar)
+    let selesai!: (r: Response) => void
+    fetchPalsu.mockReturnValue(new Promise<Response>((r) => (selesai = r)))
+    const janji = api('/api/auth/saya').catch((x) => x)
+    simpanToken('tkn-orang-lain')
+    selesai(jawabJson(401, { detail: 'Sesi berakhir.', kode: 'PERLU_MASUK' }))
+    const e = await janji
+    expect((e as GalatApi).kode).toBe('SESI_BERGANTI')
+    expect(dengar).not.toHaveBeenCalled()
+    expect(ambilToken()).toBe('tkn-orang-lain')
+    berhenti()
+  })
+
+  it('setiap permintaan membawa signal batas waktu', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(200, {}))
+    await api('/api/cek')
+    expect(fetchPalsu.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('server yang tidak menjawab sampai batas waktu menjadi GalatApi WAKTU_HABIS', async () => {
+    fetchPalsu.mockRejectedValue(new DOMException('signal timed out', 'TimeoutError'))
+    const e = await api('/api/auth/saya').catch((x) => x)
+    expect(e).toMatchObject({ status: 0, kode: 'WAKTU_HABIS', message: PESAN_WAKTU_HABIS })
   })
 })
 

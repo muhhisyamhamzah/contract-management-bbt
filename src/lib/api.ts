@@ -17,6 +17,11 @@ export const KUNCI_TOKEN = 'cm-bbt-token'
 
 export const PESAN_TANPA_SERVER = 'Tidak bisa terhubung ke server. Pastikan backend sudah berjalan, lalu coba lagi.'
 
+export const PESAN_WAKTU_HABIS = 'Server tidak menjawab. Coba lagi sebentar lagi.'
+
+/** Batas tunggu satu permintaan. Cukup untuk database Neon yang baru bangun, tapi halaman tidak macet selamanya. */
+export const BATAS_TUNGGU_MS = 15000
+
 const PESAN_CADANGAN = 'Terjadi galat. Coba lagi.'
 
 // Cadangan kalau sessionStorage tidak bisa dipakai.
@@ -106,9 +111,18 @@ export async function api<T>(path: string, metode: Metode = 'GET', isi?: unknown
       method: metode,
       headers,
       body: isi !== undefined ? JSON.stringify(isi) : undefined,
+      signal: AbortSignal.timeout(BATAS_TUNGGU_MS),
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'TimeoutError')
+      throw new GalatApi(0, { detail: PESAN_WAKTU_HABIS, kode: 'WAKTU_HABIS' })
     throw new GalatApi(0, null)
+  }
+
+  // Sesi berganti selagi menunggu (Keluar, atau orang lain masuk di tab ini): jawaban ini milik sesi lama.
+  // Dibuang supaya tidak menghidupkan lagi sesi lama (token baru dari ganti sandi) atau mengeluarkan sesi baru (401).
+  if (ambilToken() !== token) {
+    throw new GalatApi(0, { detail: 'Sesi sudah berganti. Muat ulang halaman.', kode: 'SESI_BERGANTI' })
   }
 
   if (!jawab.ok) {
@@ -132,6 +146,11 @@ export async function api<T>(path: string, metode: Metode = 'GET', isi?: unknown
 /** Pesan yang bisa ditampilkan ke pengguna untuk galat apa pun. */
 export function pesanGalat(e: unknown): string {
   return e instanceof Error && e.message ? e.message : PESAN_CADANGAN
+}
+
+/** true kalau jawaban dibuang karena sesi berganti selagi menunggu (lihat api()). */
+export function sesiBerganti(e: unknown): boolean {
+  return e instanceof GalatApi && e.kode === 'SESI_BERGANTI'
 }
 
 /** Pesan galat untuk satu kotak isian dari galat 422, atau '' kalau tidak ada. */

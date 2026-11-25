@@ -56,8 +56,9 @@ function PenyediaData({ children }: Props) {
         if (!batal) setPengguna(akunSaya)
       })
       .catch((e: unknown) => {
-        // 401 sudah ditangani pendengar sesi habis di bawah.
-        if (!batal && !(e instanceof GalatApi && e.status === 401)) setPesanSesi(pesanGalat(e))
+        // 401 sudah ditangani pendengar sesi habis di bawah; SESI_BERGANTI berarti sudah ada sesi lain.
+        const diam = e instanceof GalatApi && (e.status === 401 || e.kode === 'SESI_BERGANTI')
+        if (!batal && !diam) setPesanSesi(pesanGalat(e))
       })
       .finally(() => {
         if (!batal) setSesiDimuat(true)
