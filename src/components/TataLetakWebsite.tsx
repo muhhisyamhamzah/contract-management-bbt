@@ -10,7 +10,7 @@ import Mozaik from './Mozaik'
 import { KELAS_WADAH } from '../lib/tataLetak'
 
 function TataLetakWebsite() {
-  const { pengguna } = useData()
+  const { pengguna, sesiDimuat } = useData()
   const location = useLocation()
 
   // Pindah halaman: mulai dari atas, atau langsung ke bagian yang dituju (misalnya #ketentuan).
@@ -21,6 +21,15 @@ function TataLetakWebsite() {
       window.scrollTo({ top: 0 })
     }
   }, [location.pathname, location.hash])
+
+  // Token tersimpan masih diperiksa ke server: jangan dulu dialihkan ke Masuk.
+  if (!sesiDimuat) {
+    return (
+      <p role="status" className={`${KELAS_WADAH} m-0 py-24 text-center text-teks-lembut`}>
+        Memeriksa sesi…
+      </p>
+    )
+  }
 
   if (!pengguna) {
     // Setelah masuk, pengguna dikembalikan ke halaman yang tadi ingin dibuka.
@@ -64,7 +73,7 @@ function TataLetakWebsite() {
       <footer className={`${KELAS_WADAH} mt-auto pt-10`}>
         <div className="flex flex-wrap justify-between gap-2 border-t border-garis-lembut py-7 text-[12px] text-teks-lembut">
           <span>Contract Management, Badan Bank Tanah</span>
-          <span>Versi 0.2, purwarupa dengan data contoh</span>
+          <span>Versi 0.3. Masuk lewat server; data kontrak masih contoh.</span>
         </div>
       </footer>
     </div>

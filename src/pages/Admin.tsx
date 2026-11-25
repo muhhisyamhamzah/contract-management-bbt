@@ -40,6 +40,8 @@ const DAFTAR_SARING: { id: SaringAkun; label: string }[] = [
 type IsiKartuSandi = { nama: string; email: string; sandi: string; judul: string }
 
 function Admin() {
+  // Akun yang masuk berasal dari server, daftar akun di sini masih contoh: "diri sendiri" dicocokkan lewat email
+  // sampai daftar akun memakai API (fase 5), lalu kembali dicocokkan lewat id.
   const pengguna = usePengguna()
   const { akun, riwayat, tambahAkun, resetSandi, ubahAktifAkun, hapusAkun } = useData()
   const tampilkanToast = useToast()
@@ -146,7 +148,7 @@ function Admin() {
                   <BarisAkun
                     key={a.id}
                     akun={a}
-                    diriSendiri={a.id === pengguna.id}
+                    diriSendiri={a.email === pengguna.email}
                     onResetSandi={() => setTargetReset(a)}
                     onHapus={() => setTargetHapus(a)}
                     onAturEmail={() => setTargetEmail(a)}
@@ -174,7 +176,7 @@ function Admin() {
 
       <DialogEmailNotifikasi
         akun={targetEmail}
-        diriSendiri={targetEmail?.id === pengguna.id}
+        diriSendiri={targetEmail?.email === pengguna.email}
         onTutup={() => setTargetEmail(null)}
       />
       <DialogTambahAkun

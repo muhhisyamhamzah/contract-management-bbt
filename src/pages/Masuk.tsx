@@ -4,16 +4,15 @@
 // - pengguna: admin IT membuat kata sandi sementara lewat menu Admin;
 // - admin: direset admin lain; kalau tidak ada admin lain, tim IT mengganti kata sandi langsung di database.
 //
-// Belum ada backend: akun memakai data contoh (src/data/akunContoh.ts). Kotak "Akun contoh"
-// di bawah form memudahkan demo, dan dibuang saat backend sudah ada.
+// Masuk lewat backend (POST /api/auth/masuk, fase 2, 25 Nov 2026). Batas percobaan dan lama kunci ditentukan server.
+// Kotak "Akun contoh" purwarupa sudah dibuang; akun contoh fiktif hanya ada di database pengembangan (seed.py --contoh).
 
 import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
 import Mozaik from '../components/Mozaik'
-import { akunContoh, SANDI_CONTOH } from '../data/akunContoh'
-import { MAKS_PERCOBAAN_MASUK, useData, type HasilMasuk } from '../lib/data'
+import { useData, type HasilMasuk } from '../lib/data'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { KELAS_ISIAN, KELAS_TOMBOL_UTAMA } from '../lib/tataLetak'
 
@@ -28,15 +27,14 @@ function pesanGagal(hasil: Exclude<HasilMasuk, { berhasil: true }>): string {
       return `Kata sandi salah. Sisa ${hasil.sisaPercobaan} kali percobaan sebelum akun dikunci sementara.`
     case 'terkunci':
       return `Terlalu banyak percobaan gagal. Akun dikunci sementara, coba lagi dalam ${hasil.sisaDetik} detik.`
+    case 'galat':
+      return hasil.pesan
   }
 }
 
-/** Akun contoh yang ditampilkan untuk demo: satu pengguna dan satu admin. */
-const AKUN_DEMO = akunContoh.filter((a) => a.id === 'a2' || a.id === 'a5')
-
 function Masuk() {
   useJudulHalaman('Masuk')
-  const { pengguna, masuk } = useData()
+  const { pengguna, sesiDimuat, pesanSesi, masuk } = useData()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -45,6 +43,8 @@ function Masuk() {
   const [lihatSandi, setLihatSandi] = useState(false)
   const [galatKolom, setGalatKolom] = useState<{ email?: string; sandi?: string }>({})
   const [galatMasuk, setGalatMasuk] = useState('')
+  // Menunggu jawaban server: tombol Masuk dimatikan supaya satu salah ketik tidak terkirim dua kali.
+  const [memproses, setMemproses] = useState(false)
   // Panel bantuan lupa kata sandi (tetap terlihat, tidak hilang sendiri seperti toast).
   const [bantuanSandi, setBantuanSandi] = useState(false)
   const isianEmail = useRef<HTMLInputElement>(null)
@@ -54,8 +54,9 @@ function Masuk() {
 
   if (pengguna) return <Navigate to={tujuan} replace />
 
-  function kirim(event: FormEvent) {
+  async function kirim(event: FormEvent) {
     event.preventDefault()
+    if (memproses) return
     setGalatMasuk('')
 
     const galat: { email?: string; sandi?: string } = {}
@@ -66,7 +67,9 @@ function Masuk() {
     if (galat.email) return isianEmail.current?.focus()
     if (galat.sandi) return isianSandi.current?.focus()
 
-    const hasil = masuk(email, sandi)
+    setMemproses(true)
+    const hasil = await masuk(email, sandi)
+    setMemproses(false)
     if (!hasil.berhasil) {
       setGalatMasuk(pesanGagal(hasil))
       if (hasil.alasan === 'sandi') {
@@ -98,125 +101,112 @@ function Masuk() {
         <div className="mt-8 rounded-[20px] border border-garis bg-white p-6 text-teks md:rounded-3xl md:p-8">
           <h2 className="m-0 text-[20px] text-judul">Masuk ke akun</h2>
 
-          <form noValidate onSubmit={kirim} className="mt-5 flex flex-col gap-4">
-            {galatMasuk && (
-              <div role="alert" className="flex gap-2.5 rounded-xl bg-hapus-latar px-3.5 py-3 text-[13px] font-semibold text-hapus-teks">
-                <Ikon nama="peringatan" ukuran={18} className="flex-none" />
-                {galatMasuk}
-              </div>
-            )}
-
-            <IsianForm id="isian-email" label="Email kantor" wajib galat={galatKolom.email}>
-              {(props) => (
-                <span className="relative flex">
-                  <Ikon nama="email" ukuran={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-teks-lembut" />
-                  <input
-                    {...props}
-                    ref={isianEmail}
-                    type="email"
-                    spellCheck={false}
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@banktanah.id"
-                    className={`${KELAS_ISIAN} h-12 pl-11`}
-                  />
-                </span>
-              )}
-            </IsianForm>
-
-            <IsianForm id="isian-sandi" label="Kata sandi" wajib galat={galatKolom.sandi}>
-              {(props) => (
-                <span className="relative flex">
-                  <Ikon nama="kunci" ukuran={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-teks-lembut" />
-                  <input
-                    {...props}
-                    ref={isianSandi}
-                    type={lihatSandi ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    value={sandi}
-                    onChange={(e) => setSandi(e.target.value)}
-                    className={`${KELAS_ISIAN} h-12 pr-12 pl-11`}
-                  />
-                  <button
-                    type="button"
-                    aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                    aria-pressed={lihatSandi}
-                    onClick={() => setLihatSandi(!lihatSandi)}
-                    className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-teks-lembut hover:text-judul"
-                  >
-                    <Ikon nama={lihatSandi ? 'mataTutup' : 'mata'} ukuran={18} />
-                  </button>
-                </span>
-              )}
-            </IsianForm>
-
-            <button type="submit" className={`${KELAS_TOMBOL_UTAMA} mt-2 w-full`}>
-              Masuk
-            </button>
-
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                aria-expanded={bantuanSandi}
-                aria-controls="bantuan-sandi"
-                onClick={() => setBantuanSandi(!bantuanSandi)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1 border-none bg-transparent px-2 text-[13px] font-semibold text-aksi underline-offset-2 hover:underline"
-              >
-                Lupa kata sandi?
-                <Ikon
-                  nama="bawah"
-                  ukuran={16}
-                  tebal={2.5}
-                  className={`transition-transform duration-150 motion-reduce:transition-none ${bantuanSandi ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {bantuanSandi && (
-                <dl id="bantuan-sandi" className="m-0 flex w-full flex-col gap-3 rounded-2xl bg-latar px-4 py-3.5 text-[13px]">
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="font-semibold text-judul">Pengguna</dt>
-                    <dd className="m-0 text-teks-lembut">
-                      Hubungi admin. Admin membuatkan kata sandi sementara lewat menu Admin, lalu Anda masuk dengan kata sandi itu.
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="font-semibold text-judul">Admin</dt>
-                    <dd className="m-0 text-teks-lembut">
-                      Minta admin lain mereset kata sandi Anda. Kalau tidak ada admin lain, tim IT mengganti kata sandi langsung di
-                      database.
-                    </dd>
-                  </div>
-                </dl>
-              )}
-            </div>
-          </form>
-
-          {/* Khusus purwarupa: akun contoh supaya demo cepat. */}
-          <div className="mt-5 rounded-2xl border border-dashed border-garis-input bg-latar p-4">
-            <p className="m-0 text-[12px] text-teks-lembut">
-              <span className="font-semibold text-judul">Akun contoh untuk purwarupa.</span> Kata sandi{' '}
-              <span className="font-semibold text-judul">{SANDI_CONTOH}</span>. Akun dikunci sementara setelah{' '}
-              {MAKS_PERCOBAAN_MASUK} kali salah.
+          {!sesiDimuat ? (
+            // Token tersimpan sedang diperiksa ke server (memuat ulang halaman).
+            <p role="status" className="m-0 mt-5 text-teks-lembut">
+              Memeriksa sesi…
             </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {AKUN_DEMO.map((a) => (
+          ) : (
+            <form noValidate onSubmit={kirim} className="mt-5 flex flex-col gap-4">
+              {/* Pesan sesi (sesi berakhir, server tidak bisa dihubungi) bukan kesalahan isian, jadi warnanya bukan merah. */}
+              {pesanSesi && !galatMasuk && (
+                <div role="status" className="flex gap-2.5 rounded-xl bg-lembut px-3.5 py-3 text-[13px] font-semibold text-aksi-tua">
+                  <Ikon nama="peringatan" ukuran={18} className="flex-none" />
+                  {pesanSesi}
+                </div>
+              )}
+              {galatMasuk && (
+                <div role="alert" className="flex gap-2.5 rounded-xl bg-hapus-latar px-3.5 py-3 text-[13px] font-semibold text-hapus-teks">
+                  <Ikon nama="peringatan" ukuran={18} className="flex-none" />
+                  {galatMasuk}
+                </div>
+              )}
+
+              <IsianForm id="isian-email" label="Email kantor" wajib galat={galatKolom.email}>
+                {(props) => (
+                  <span className="relative flex">
+                    <Ikon nama="email" ukuran={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-teks-lembut" />
+                    <input
+                      {...props}
+                      ref={isianEmail}
+                      type="email"
+                      spellCheck={false}
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nama@banktanah.id"
+                      className={`${KELAS_ISIAN} h-12 pl-11`}
+                    />
+                  </span>
+                )}
+              </IsianForm>
+
+              <IsianForm id="isian-sandi" label="Kata sandi" wajib galat={galatKolom.sandi}>
+                {(props) => (
+                  <span className="relative flex">
+                    <Ikon nama="kunci" ukuran={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-teks-lembut" />
+                    <input
+                      {...props}
+                      ref={isianSandi}
+                      type={lihatSandi ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={sandi}
+                      onChange={(e) => setSandi(e.target.value)}
+                      className={`${KELAS_ISIAN} h-12 pr-12 pl-11`}
+                    />
+                    <button
+                      type="button"
+                      aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      aria-pressed={lihatSandi}
+                      onClick={() => setLihatSandi(!lihatSandi)}
+                      className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-teks-lembut hover:text-judul"
+                    >
+                      <Ikon nama={lihatSandi ? 'mataTutup' : 'mata'} ukuran={18} />
+                    </button>
+                  </span>
+                )}
+              </IsianForm>
+
+              <button type="submit" disabled={memproses} aria-busy={memproses} className={`${KELAS_TOMBOL_UTAMA} mt-2 w-full`}>
+                {memproses ? 'Memproses…' : 'Masuk'}
+              </button>
+
+              <div className="flex flex-col items-center gap-2">
                 <button
-                  key={a.id}
                   type="button"
-                  onClick={() => {
-                    setEmail(a.email)
-                    setSandi(SANDI_CONTOH)
-                    setGalatKolom({})
-                    setGalatMasuk('')
-                  }}
-                  className="flex min-h-11 cursor-pointer flex-col items-start rounded-xl border border-garis bg-white px-3 py-2 text-left transition-[border-color] duration-150 hover:border-garis-input motion-reduce:transition-none"
+                  aria-expanded={bantuanSandi}
+                  aria-controls="bantuan-sandi"
+                  onClick={() => setBantuanSandi(!bantuanSandi)}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1 border-none bg-transparent px-2 text-[13px] font-semibold text-aksi underline-offset-2 hover:underline"
                 >
-                  <span className="text-[13px] font-semibold text-judul">{a.nama}</span>
-                  <span className="text-[12px] text-teks-lembut">{a.peran === 'admin' ? 'Admin' : a.jabatan}</span>
+                  Lupa kata sandi?
+                  <Ikon
+                    nama="bawah"
+                    ukuran={16}
+                    tebal={2.5}
+                    className={`transition-transform duration-150 motion-reduce:transition-none ${bantuanSandi ? 'rotate-180' : ''}`}
+                  />
                 </button>
-              ))}
-            </div>
-          </div>
+                {bantuanSandi && (
+                  <dl id="bantuan-sandi" className="m-0 flex w-full flex-col gap-3 rounded-2xl bg-latar px-4 py-3.5 text-[13px]">
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="font-semibold text-judul">Pengguna</dt>
+                      <dd className="m-0 text-teks-lembut">
+                        Hubungi admin. Admin membuatkan kata sandi sementara lewat menu Admin, lalu Anda masuk dengan kata sandi itu.
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="font-semibold text-judul">Admin</dt>
+                      <dd className="m-0 text-teks-lembut">
+                        Minta admin lain mereset kata sandi Anda. Kalau tidak ada admin lain, tim IT mengganti kata sandi langsung di
+                        database.
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+              </div>
+            </form>
+          )}
         </div>
       </main>
     </div>

@@ -15,6 +15,7 @@ import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
 import KepalaHalaman from '../components/KepalaHalaman'
 import { alamatPengingat } from '../lib/akun'
+import { pesanGalat } from '../lib/api'
 import { MIN_PANJANG_SANDI, useData, usePengguna } from '../lib/data'
 import { inisial } from '../lib/format'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -155,14 +156,19 @@ function DataDiri() {
     setMengubah(true)
   }
 
-  function simpan(event: FormEvent) {
+  async function simpan(event: FormEvent) {
     event.preventDefault()
     setSudahDicoba(true)
     if (!nama.trim() || !jabatan.trim()) {
       document.getElementById(!nama.trim() ? 'profil-nama' : 'profil-jabatan')?.focus()
       return
     }
-    ubahProfil({ nama, jabatan })
+    try {
+      await ubahProfil({ nama, jabatan })
+    } catch (e) {
+      tampilkanToast(pesanGalat(e))
+      return
+    }
     setMengubah(false)
     tampilkanToast('Profil tersimpan')
   }
@@ -266,7 +272,7 @@ function KeamananAkun() {
     }
   }
 
-  function simpan(event: FormEvent) {
+  async function simpan(event: FormEvent) {
     event.preventDefault()
     const hasil = periksa()
     const salah = (['lama', 'baru', 'ulang'] as const).find((k) => hasil[k])
@@ -275,9 +281,10 @@ function KeamananAkun() {
       document.getElementById(`sandi-${salah}`)?.focus()
       return
     }
-    if (!gantiSandi(isi.lama, isi.baru)) {
-      setGalat({ lama: 'Kata sandi saat ini salah. Periksa lagi, termasuk huruf besar dan kecil.', baru: '', ulang: '' })
-      document.getElementById('sandi-lama')?.focus()
+    try {
+      await gantiSandi(isi.lama, isi.baru)
+    } catch (e) {
+      tampilkanToast(pesanGalat(e))
       return
     }
     setIsi({ lama: '', baru: '', ulang: '' })

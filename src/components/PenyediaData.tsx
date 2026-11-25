@@ -1,16 +1,16 @@
 // Penyedia data: menyimpan kontrak, akun, riwayat perubahan, sesi masuk, dan notifikasi yang sudah dibaca.
 // Dipasang sekali di main.tsx. Halaman membaca dan mengubah data lewat useData() (src/lib/data.ts).
 //
-// Belum ada backend: data dimulai dari data contoh dan hidup di memori selama tab terbuka.
-// Sesi masuk disimpan di sessionStorage supaya tidak keluar sendiri saat halaman dimuat ulang.
+// Masuk, sesi, profil, dan ganti kata sandi lewat backend (src/lib/api.ts). Token disimpan di sessionStorage,
+// jadi memuat ulang halaman memulihkan sesi lewat GET /api/auth/saya; menutup tab berarti keluar.
+// Kontrak, daftar akun (Admin), dan riwayat masih data contoh di memori sampai fase 3 dan 5.
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { akunContoh, riwayatContoh } from '../data/akunContoh'
 import { kontrakContoh } from '../data/kontrakContoh'
+import { ambilToken, api, GalatApi, hapusToken, pesanGalat, saatSesiHabis, simpanToken } from '../lib/api'
 import {
   KonteksData,
-  LAMA_KUNCI_DETIK,
-  MAKS_PERCOBAAN_MASUK,
   type HasilMasuk,
   type IsiAdendum,
   type IsianAkunBaru,
@@ -18,10 +18,11 @@ import {
   type NilaiData,
 } from '../lib/data'
 import { formatRupiah, formatTanggalSingkat } from '../lib/format'
+import { hasilMasukDariGalat } from '../lib/sesi'
 import { ambilVersi, dokumenBerversi, simpanVersiBerlaku } from '../lib/versiKontrak'
 import type { Akun, CatatanNonaktif, CatatanRiwayat, Dokumen, Kontrak } from '../types/kontrak'
 
-const KUNCI_SESI = 'cm-bbt-pengguna'
+const PESAN_SESI_BERAKHIR = 'Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.'
 
 /** Kata sandi sementara 10 karakter, tanpa huruf yang mirip (0/O, 1/l). */
 function buatSandiSementara(): string {
@@ -39,13 +40,43 @@ function PenyediaData({ children }: Props) {
   const [kontrak, setKontrak] = useState<Kontrak[]>(kontrakContoh)
   const [akun, setAkun] = useState<Akun[]>(akunContoh)
   const [riwayat, setRiwayat] = useState<CatatanRiwayat[]>(riwayatContoh)
-  const [penggunaId, setPenggunaId] = useState<string | null>(() => sessionStorage.getItem(KUNCI_SESI))
+  const [pengguna, setPengguna] = useState<Akun | null>(null)
+  // Belum ada token: tidak ada sesi yang perlu diperiksa.
+  const [sesiDimuat, setSesiDimuat] = useState(() => ambilToken() === null)
+  const [pesanSesi, setPesanSesi] = useState('')
   const [notifikasiDibaca, setNotifikasiDibaca] = useState<ReadonlySet<string>>(new Set())
 
-  // Percobaan masuk yang gagal per email, dan waktu kunci berakhir (milidetik).
-  const percobaan = useRef(new Map<string, { gagal: number; kunciSampai: number }>())
+  // Memulihkan sesi dari token tersimpan (memuat ulang halaman).
+  useEffect(() => {
+    if (ambilToken() === null) return
+    // StrictMode memasang efek dua kali; hasil dari pemasangan yang sudah dibersihkan diabaikan.
+    let batal = false
+    api<Akun>('/api/auth/saya')
+      .then((akunSaya) => {
+        if (!batal) setPengguna(akunSaya)
+      })
+      .catch((e: unknown) => {
+        // 401 sudah ditangani pendengar sesi habis di bawah.
+        if (!batal && !(e instanceof GalatApi && e.status === 401)) setPesanSesi(pesanGalat(e))
+      })
+      .finally(() => {
+        if (!batal) setSesiDimuat(true)
+      })
+    return () => {
+      batal = true
+    }
+  }, [])
 
-  const pengguna = akun.find((a) => a.id === penggunaId && a.aktif) ?? null
+  // Token ditolak server (kedaluwarsa, sandi diganti di perangkat lain, akun dinonaktifkan): kembali ke Masuk.
+  useEffect(
+    () =>
+      saatSesiHabis(() => {
+        setPengguna(null)
+        setPesanSesi(PESAN_SESI_BERAKHIR)
+      }),
+    [],
+  )
+
   const namaPengguna = pengguna?.nama ?? '[Tidak diketahui]'
 
   const catat = useCallback(
@@ -58,41 +89,24 @@ function PenyediaData({ children }: Props) {
     [namaPengguna],
   )
 
-  const masuk = useCallback(
-    (email: string, sandi: string): HasilMasuk => {
-      const kunci = email.trim().toLowerCase()
-      const catatan = percobaan.current.get(kunci) ?? { gagal: 0, kunciSampai: 0 }
-      const sekarang = Date.now()
-
-      if (catatan.kunciSampai > sekarang) {
-        return { berhasil: false, alasan: 'terkunci', sisaDetik: Math.ceil((catatan.kunciSampai - sekarang) / 1000) }
-      }
-
-      const ditemukan = akun.find((a) => a.email.toLowerCase() === kunci)
-      if (!ditemukan) return { berhasil: false, alasan: 'tidak-ada' }
-      if (!ditemukan.aktif) return { berhasil: false, alasan: 'nonaktif' }
-
-      if (ditemukan.sandi !== sandi) {
-        const gagal = catatan.gagal + 1
-        if (gagal >= MAKS_PERCOBAAN_MASUK) {
-          percobaan.current.set(kunci, { gagal: 0, kunciSampai: sekarang + LAMA_KUNCI_DETIK * 1000 })
-          return { berhasil: false, alasan: 'terkunci', sisaDetik: LAMA_KUNCI_DETIK }
-        }
-        percobaan.current.set(kunci, { gagal, kunciSampai: 0 })
-        return { berhasil: false, alasan: 'sandi', sisaPercobaan: MAKS_PERCOBAAN_MASUK - gagal }
-      }
-
-      percobaan.current.delete(kunci)
-      sessionStorage.setItem(KUNCI_SESI, ditemukan.id)
-      setPenggunaId(ditemukan.id)
+  const masuk = useCallback(async (email: string, sandi: string): Promise<HasilMasuk> => {
+    // Token lama dibuang dulu, supaya salah sandi tidak dianggap "sesi berakhir".
+    hapusToken()
+    try {
+      const hasil = await api<{ token: string; akun: Akun }>('/api/auth/masuk', 'POST', { email: email.trim(), sandi })
+      simpanToken(hasil.token)
+      setPengguna(hasil.akun)
+      setPesanSesi('')
       return { berhasil: true }
-    },
-    [akun],
-  )
+    } catch (e) {
+      return hasilMasukDariGalat(e)
+    }
+  }, [])
 
   const keluar = useCallback(() => {
-    sessionStorage.removeItem(KUNCI_SESI)
-    setPenggunaId(null)
+    hapusToken()
+    setPengguna(null)
+    setPesanSesi('')
   }, [])
 
   const simpanKontrak = useCallback(
@@ -244,6 +258,9 @@ function PenyediaData({ children }: Props) {
       const target = akun.find((a) => a.id === akunId)
       const baru = email.trim() || undefined
       setAkun((lama) => lama.map((a) => (a.id === akunId ? { ...a, emailNotifikasi: baru } : a)))
+      // Email pengingat milik sendiri (halaman Profil). Belum ada endpoint-nya: hanya tersimpan di tab ini
+      // sampai fase 5, hilang saat halaman dimuat ulang.
+      setPengguna((p) => (p && p.id === akunId ? { ...p, emailNotifikasi: baru } : p))
       if (target)
         catat({
           aksi: 'akun',
@@ -255,30 +272,16 @@ function PenyediaData({ children }: Props) {
     [akun, catat],
   )
 
-  const ubahProfil = useCallback(
-    (isi: IsianProfil) => {
-      if (!pengguna) return
-      const nama = isi.nama.trim()
-      const jabatan = isi.jabatan.trim()
-      setAkun((lama) => lama.map((a) => (a.id === pengguna.id ? { ...a, nama, jabatan } : a)))
-      const berubah = [
-        nama !== pengguna.nama && `nama "${pengguna.nama}" menjadi "${nama}"`,
-        jabatan !== pengguna.jabatan && `jabatan "${pengguna.jabatan}" menjadi "${jabatan}"`,
-      ].filter(Boolean)
-      if (berubah.length) catat({ aksi: 'akun', rincian: `Mengubah profil sendiri: ${berubah.join(', ')}` })
-    },
-    [pengguna, catat],
-  )
+  // Riwayat ubah profil dan ganti sandi dicatat oleh backend, bukan di riwayat contoh.
+  const ubahProfil = useCallback(async (isi: IsianProfil) => {
+    const akunBaru = await api<Akun>('/api/auth/saya', 'PATCH', { nama: isi.nama.trim(), jabatan: isi.jabatan.trim() })
+    setPengguna(akunBaru)
+  }, [])
 
-  const gantiSandi = useCallback(
-    (sandiLama: string, sandiBaru: string) => {
-      if (!pengguna || pengguna.sandi !== sandiLama) return false
-      setAkun((lama) => lama.map((a) => (a.id === pengguna.id ? { ...a, sandi: sandiBaru } : a)))
-      catat({ aksi: 'akun', rincian: `Mengganti kata sandi akun ${pengguna.nama}` })
-      return true
-    },
-    [pengguna, catat],
-  )
+  const gantiSandi = useCallback(async (sandiLama: string, sandiBaru: string) => {
+    const hasil = await api<{ token: string }>('/api/auth/ganti-sandi', 'POST', { sandiLama, sandiBaru })
+    simpanToken(hasil.token)
+  }, [])
 
   const tandaiDibaca = useCallback((ids: string[]) => {
     setNotifikasiDibaca((lama) => new Set([...lama, ...ids]))
@@ -290,6 +293,8 @@ function PenyediaData({ children }: Props) {
       akun,
       riwayat,
       pengguna,
+      sesiDimuat,
+      pesanSesi,
       masuk,
       keluar,
       simpanKontrak,
@@ -313,6 +318,8 @@ function PenyediaData({ children }: Props) {
       akun,
       riwayat,
       pengguna,
+      sesiDimuat,
+      pesanSesi,
       masuk,
       keluar,
       simpanKontrak,

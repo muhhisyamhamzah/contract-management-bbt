@@ -106,8 +106,11 @@ export type Akun = {
   jabatan: string
   peran: Peran
   aktif: boolean
-  /** HANYA untuk data contoh selama belum ada backend. Backend menyimpan hash. */
-  sandi: string
+  /**
+   * HANYA untuk akun contoh di menu Admin sampai fase 5. Akun dari API tidak membawa kata sandi
+   * (backend menyimpan hash).
+   */
+  sandi?: string
   /**
    * Catatan saat akun dinonaktifkan (Hisyam 19 Nov 2026): alasan, keterangan, kapan (ISO), dan oleh siapa.
    * Dikosongkan saat akun diaktifkan lagi; jejaknya tetap ada di riwayat perubahan.
