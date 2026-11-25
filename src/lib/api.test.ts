@@ -1,0 +1,171 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  API_URL,
+  GalatApi,
+  PESAN_TANPA_SERVER,
+  ambilToken,
+  api,
+  hapusToken,
+  pesanGalat,
+  pesanKolom,
+  saatSesiHabis,
+  simpanToken,
+} from './api'
+
+/** sessionStorage tiruan (lingkungan uji node tidak punya sessionStorage). */
+function penyimpananPalsu() {
+  const isi = new Map<string, string>()
+  return {
+    getItem: (k: string) => isi.get(k) ?? null,
+    setItem: (k: string, v: string) => void isi.set(k, v),
+    removeItem: (k: string) => void isi.delete(k),
+  }
+}
+
+function jawabJson(status: number, badan: unknown) {
+  return new Response(JSON.stringify(badan), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+let fetchPalsu: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  vi.stubGlobal('sessionStorage', penyimpananPalsu())
+  fetchPalsu = vi.fn()
+  vi.stubGlobal('fetch', fetchPalsu)
+})
+
+afterEach(() => {
+  hapusToken()
+  vi.unstubAllGlobals()
+})
+
+describe('api()', () => {
+  it('mengirim token sebagai Bearer kalau sudah masuk', async () => {
+    simpanToken('tkn-contoh')
+    fetchPalsu.mockResolvedValue(jawabJson(200, { status: 'ok' }))
+    await api('/api/cek')
+    const [alamat, opsi] = fetchPalsu.mock.calls[0]
+    expect(alamat).toBe(`${API_URL}/api/cek`)
+    expect(opsi.headers.Authorization).toBe('Bearer tkn-contoh')
+  })
+
+  it('tidak mengirim Authorization kalau belum masuk', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(200, { status: 'ok' }))
+    await api('/api/cek')
+    expect(fetchPalsu.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  })
+
+  it('mengirim isi sebagai JSON dengan Content-Type', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(200, {}))
+    const isi = { email: 'contoh@banktanah.id', sandi: 'x' }
+    await api('/api/auth/masuk', 'POST', isi)
+    const opsi = fetchPalsu.mock.calls[0][1]
+    expect(opsi.method).toBe('POST')
+    expect(opsi.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(opsi.body)).toEqual(isi)
+  })
+
+  it('mengembalikan isi jawaban yang berhasil', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(200, { status: 'ok' }))
+    await expect(api('/api/cek')).resolves.toEqual({ status: 'ok' })
+  })
+
+  it('membaca galat backend menjadi GalatApi', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(401, { detail: 'Kata sandi salah.', kode: 'SANDI_SALAH', sisaPercobaan: 3 }))
+    const e = await api('/api/auth/masuk', 'POST', {}).catch((x) => x)
+    expect(e).toBeInstanceOf(GalatApi)
+    expect(e).toMatchObject({ status: 401, kode: 'SANDI_SALAH', message: 'Kata sandi salah.', sisaPercobaan: 3, kolom: {} })
+  })
+
+  it('membaca kolom dari galat isian 422', async () => {
+    fetchPalsu.mockResolvedValue(
+      jawabJson(422, {
+        detail: 'Periksa lagi isian yang ditandai.',
+        kode: 'ISIAN_TIDAK_SAH',
+        kolom: { sandiLama: 'Kata sandi saat ini salah.' },
+      }),
+    )
+    const e = await api('/api/auth/ganti-sandi', 'POST', {}).catch((x) => x)
+    expect(pesanKolom(e, 'sandiLama')).toBe('Kata sandi saat ini salah.')
+    expect(pesanKolom(e, 'nama')).toBe('')
+  })
+
+  it('membaca sisaDetik dari galat 423', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(423, { detail: 'Dikunci.', kode: 'TERKUNCI', sisaDetik: 120 }))
+    const e = await api('/api/auth/masuk', 'POST', {}).catch((x) => x)
+    expect(e).toMatchObject({ status: 423, kode: 'TERKUNCI', sisaDetik: 120 })
+  })
+
+  it('gagal jaringan menjadi GalatApi status 0 dengan pesan tanpa server', async () => {
+    fetchPalsu.mockRejectedValue(new TypeError('Failed to fetch'))
+    const e = await api('/api/cek').catch((x) => x)
+    expect(e).toBeInstanceOf(GalatApi)
+    expect(e).toMatchObject({ status: 0, kode: 'TANPA_SERVER', message: PESAN_TANPA_SERVER })
+  })
+
+  it('jawaban galat bukan JSON memberi pesan umum', async () => {
+    fetchPalsu.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }))
+    const e = await api('/api/cek').catch((x) => x)
+    expect(e).toMatchObject({
+      status: 502,
+      kode: 'GALAT_SERVER',
+      message: 'Terjadi galat di server (502). Coba lagi sebentar lagi.',
+    })
+  })
+
+  it('401 saat membawa token: token dihapus dan pendengar sesi habis dipanggil sekali', async () => {
+    simpanToken('tkn-lama')
+    const dengar = vi.fn()
+    const berhenti = saatSesiHabis(dengar)
+    fetchPalsu.mockResolvedValue(jawabJson(401, { detail: 'Sesi berakhir.', kode: 'PERLU_MASUK' }))
+    await api('/api/auth/saya').catch(() => {})
+    expect(ambilToken()).toBeNull()
+    expect(dengar).toHaveBeenCalledTimes(1)
+    berhenti()
+  })
+
+  it('401 tanpa token (salah sandi saat masuk) tidak memanggil pendengar sesi habis', async () => {
+    const dengar = vi.fn()
+    const berhenti = saatSesiHabis(dengar)
+    fetchPalsu.mockResolvedValue(jawabJson(401, { detail: 'Kata sandi salah.', kode: 'SANDI_SALAH', sisaPercobaan: 4 }))
+    await api('/api/auth/masuk', 'POST', {}).catch(() => {})
+    expect(dengar).not.toHaveBeenCalled()
+    berhenti()
+  })
+
+  it('pendengar yang sudah berhenti tidak dipanggil lagi', async () => {
+    const dengar = vi.fn()
+    saatSesiHabis(dengar)()
+    simpanToken('tkn-lama')
+    fetchPalsu.mockResolvedValue(jawabJson(401, { detail: 'Sesi berakhir.', kode: 'PERLU_MASUK' }))
+    await api('/api/auth/saya').catch(() => {})
+    expect(dengar).not.toHaveBeenCalled()
+  })
+})
+
+describe('token', () => {
+  it('disimpan di sessionStorage', () => {
+    simpanToken('tkn-a')
+    expect(sessionStorage.getItem('cm-bbt-token')).toBe('tkn-a')
+    expect(ambilToken()).toBe('tkn-a')
+  })
+
+  it('sessionStorage yang melempar galat tidak membuat aplikasi gagal; token tetap tersimpan di memori', () => {
+    const rusak = () => {
+      throw new Error('penyimpanan tidak tersedia')
+    }
+    vi.stubGlobal('sessionStorage', { getItem: rusak, setItem: rusak, removeItem: rusak })
+    simpanToken('tkn-memori')
+    expect(ambilToken()).toBe('tkn-memori')
+    hapusToken()
+    expect(ambilToken()).toBeNull()
+  })
+})
+
+describe('pesanGalat()', () => {
+  it('memberi pesan GalatApi, Error biasa, dan cadangan untuk nilai lain', () => {
+    expect(pesanGalat(new GalatApi(401, { detail: 'Akun ini nonaktif.', kode: 'AKUN_NONAKTIF' }))).toBe('Akun ini nonaktif.')
+    expect(pesanGalat(new Error('x'))).toBe('x')
+    expect(pesanGalat('aneh')).toBe('Terjadi galat. Coba lagi.')
+  })
+})
