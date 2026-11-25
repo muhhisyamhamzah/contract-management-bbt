@@ -140,3 +140,12 @@ class TautanKeluar(SkemaDasar):
     url: str
     # ISO 8601 zona Asia/Jakarta.
     berlaku_sampai: str
+
+
+class IsianAdendum(SkemaDasar):
+    """Catat adendum perpanjangan (halaman Catat adendum). Dikirim sebagai bagian `data` bersama `file`."""
+
+    revisi: int
+    tanggal_adendum: date
+    tanggal_berakhir: date
+    nilai: int

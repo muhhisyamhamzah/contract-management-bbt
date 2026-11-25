@@ -15,11 +15,11 @@ from sqlalchemy.orm import Session, selectinload
 from app import berkas
 from app.database import ambil_db
 from app.deps import akun_masuk
-from app.format import hari_ini
+from app.format import format_rupiah, format_tanggal_singkat, hari_ini
 from app.galat import GalatApi
 from app.models import JENIS_DOKUMEN, NILAI_MAKS, Akun, Dokumen, Kontrak
 from app.riwayat import catat_riwayat
-from app.schemas import DokumenKeluar, IsianKontrakBaru, IsianSelesai, IsianUbahKontrak, KontrakKeluar
+from app.schemas import DokumenKeluar, IsianAdendum, IsianKontrakBaru, IsianSelesai, IsianUbahKontrak, KontrakKeluar
 from app.tampil import ke_dokumen, ke_kontrak
 from app.unggahan import BerkasMasuk, baca_berkas, baca_data, galat_isian
 from app.versi import JENIS_BERVERSI, ambil_versi, simpan_versi_berlaku
@@ -363,3 +363,60 @@ def unggah_dokumen(
         raise
     db.refresh(d)
     return ke_dokumen(d)
+
+
+@router.post("/{id}/adendum", response_model=KontrakKeluar, response_model_exclude_none=True)
+def catat_adendum(
+    id: int,
+    data: str | None = Form(None),
+    file: UploadFile | None = File(None),
+    db: Session = Depends(ambil_db),
+    akun: Akun = Depends(akun_masuk),
+):
+    """Adendum perpanjangan dalam satu transaksi: versi lama disimpan, file masuk sebagai dokumen Adendum,
+    akhir kontrak dan nilai diganti, perpanjangan menjadi "diperpanjang", riwayat dicatat."""
+    isi = baca_data(data, IsianAdendum)
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    cek_revisi(k, isi.revisi)
+    galat: dict[str, str] = {}
+    if isi.tanggal_berakhir <= k.tanggal_berakhir:
+        galat["tanggalBerakhir"] = (
+            f"Harus setelah akhir kontrak sekarang ({format_tanggal_singkat(k.tanggal_berakhir)}). "
+            "Kalau adendum tidak memperpanjang, unggah filenya lewat kartu Dokumen di halaman detail."
+        )
+    if isi.nilai <= 0:
+        galat["nilai"] = "Isi nilai kontrak dalam rupiah, lebih dari 0."
+    elif isi.nilai > NILAI_MAKS:
+        galat["nilai"] = "Nilai kontrak paling banyak 15 digit."
+    if galat:
+        raise galat_isian(galat)
+    masuk = baca_berkas(file, "file", "Unggah file adendum.")
+
+    ke = sum(1 for d in k.dokumen if d.jenis == "Adendum") + 1
+    akhir_lama, nilai_lama = k.tanggal_berakhir, k.nilai
+    kunci: str | None = None
+    try:
+        simpan_versi_berlaku(k)
+        k.tanggal_berakhir, k.nilai, k.perpanjangan = isi.tanggal_berakhir, isi.nilai, "diperpanjang"
+        d, kunci = simpan_dokumen_baru(db, k, masuk, "Adendum", akun, tanggal=isi.tanggal_adendum)
+        d.versi = ambil_versi(k)
+        naikkan_revisi(k)
+        perubahan_nilai = (
+            f", nilai {format_rupiah(nilai_lama)} menjadi {format_rupiah(isi.nilai)}" if isi.nilai != nilai_lama else ""
+        )
+        catat_riwayat(
+            db,
+            akun,
+            "ubah",
+            f'Mencatat adendum ke-{ke} "{k.nama}": akhir kontrak {format_tanggal_singkat(akhir_lama)} menjadi '
+            f"{format_tanggal_singkat(isi.tanggal_berakhir)}{perubahan_nilai}",
+            k.id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        if kunci:
+            berkas.hapus_berkas(kunci)
+        raise
+    db.refresh(k)
+    return ke_kontrak(k)
