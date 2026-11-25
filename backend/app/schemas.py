@@ -149,3 +149,23 @@ class IsianAdendum(SkemaDasar):
     tanggal_adendum: date
     tanggal_berakhir: date
     nilai: int
+
+
+# --- Riwayat ---
+
+
+class CatatanRiwayatKeluar(SkemaDasar):
+    id: str
+    # ISO 8601 zona Asia/Jakarta.
+    waktu: str
+    # Nama pelaku sebagai teks, tetap terbaca walau akunnya sudah dihapus.
+    oleh: str
+    aksi: Literal["tambah", "ubah", "hapus", "selesai", "unggah", "akun"]
+    rincian: str
+    kontrak_id: str | None = None
+
+
+class HalamanRiwayat(SkemaDasar):
+    data: list[CatatanRiwayatKeluar]
+    # id terakhir di halaman ini kalau masih ada halaman berikutnya (dipakai sebagai ?sebelum=), atau null.
+    berikutnya: str | None
