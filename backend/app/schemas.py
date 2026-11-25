@@ -128,3 +128,15 @@ class IsianUbahKontrak(SkemaDasar):
     nilai: int | None = None
     ketentuan: KetentuanSkema | None = None
     perpanjangan: Literal["belum", "proses", "diperpanjang", "tidak"] | None = None
+
+
+class IsianSelesai(SkemaDasar):
+    keterangan: str = Field(max_length=2000)
+
+
+class TautanKeluar(SkemaDasar):
+    """Tautan file bertanda tangan. Berlaku sebentar, jadi diminta lagi setiap kali file dibuka."""
+
+    url: str
+    # ISO 8601 zona Asia/Jakarta.
+    berlaku_sampai: str

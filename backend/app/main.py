@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import pengaturan
 from app.galat import pasang_penangan
-from app.routers import auth, kontrak
+from app.routers import auth, dokumen, kontrak
 
 app = FastAPI(
     title="API Contract Management BBT",
@@ -45,6 +45,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(kontrak.router)
+app.include_router(dokumen.router)
 
 
 @app.get("/api/cek", tags=["Lain-lain"])

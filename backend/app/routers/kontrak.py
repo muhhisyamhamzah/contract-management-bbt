@@ -17,12 +17,12 @@ from app.database import ambil_db
 from app.deps import akun_masuk
 from app.format import hari_ini
 from app.galat import GalatApi
-from app.models import NILAI_MAKS, Akun, Dokumen, Kontrak
+from app.models import JENIS_DOKUMEN, NILAI_MAKS, Akun, Dokumen, Kontrak
 from app.riwayat import catat_riwayat
-from app.schemas import IsianKontrakBaru, IsianUbahKontrak, KontrakKeluar
-from app.tampil import ke_kontrak
+from app.schemas import DokumenKeluar, IsianKontrakBaru, IsianSelesai, IsianUbahKontrak, KontrakKeluar
+from app.tampil import ke_dokumen, ke_kontrak
 from app.unggahan import BerkasMasuk, baca_berkas, baca_data, galat_isian
-from app.versi import ambil_versi, simpan_versi_berlaku
+from app.versi import JENIS_BERVERSI, ambil_versi, simpan_versi_berlaku
 
 log = logging.getLogger(__name__)
 
@@ -296,3 +296,70 @@ def hapus(id: int, db: Session = Depends(ambil_db), akun: Akun = Depends(akun_ma
         except Exception:
             log.exception("Berkas %s gagal dihapus setelah kontrak %s dihapus.", kunci, id)
     return Response(status_code=204)
+
+
+@router.post("/{id}/selesai", response_model=KontrakKeluar, response_model_exclude_none=True)
+def tandai_selesai(id: int, isi: IsianSelesai, db: Session = Depends(ambil_db), akun: Akun = Depends(akun_masuk)):
+    keterangan = isi.keterangan.strip()
+    if not keterangan:
+        raise galat_isian({"keterangan": "Isi keterangan, misalnya pekerjaan sudah selesai dan BAST sudah diterima."})
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    if k.ditandai_selesai:
+        raise GalatApi(409, "SUDAH_SELESAI", "Kontrak ini sudah ditandai selesai.")
+    # Yang sudah diperpanjang tetap "Sudah diperpanjang"; selain itu ditutup = tidak diperpanjang.
+    perpanjangan = "diperpanjang" if k.perpanjangan == "diperpanjang" else "tidak"
+    berubah = " Status adendum menjadi Tidak diperpanjang." if perpanjangan != k.perpanjangan else ""
+    k.ditandai_selesai, k.keterangan_selesai, k.perpanjangan = True, keterangan, perpanjangan
+    naikkan_revisi(k)
+    catat_riwayat(db, akun, "selesai", f'Menandai selesai "{k.nama}". Keterangan: {keterangan}.{berubah}', k.id)
+    db.commit()
+    db.refresh(k)
+    return ke_kontrak(k)
+
+
+@router.post("/{id}/buka-kembali", response_model=KontrakKeluar, response_model_exclude_none=True)
+def buka_kembali(id: int, db: Session = Depends(ambil_db), akun: Akun = Depends(akun_masuk)):
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    if not k.ditandai_selesai:
+        raise GalatApi(409, "BELUM_SELESAI", "Kontrak ini belum ditandai selesai.")
+    k.ditandai_selesai, k.keterangan_selesai = False, ""
+    if k.perpanjangan == "tidak":
+        k.perpanjangan = "belum"
+    naikkan_revisi(k)
+    catat_riwayat(db, akun, "ubah", f'Membuka kembali kontrak "{k.nama}" yang sudah ditandai selesai', k.id)
+    db.commit()
+    db.refresh(k)
+    return ke_kontrak(k)
+
+
+@router.post("/{id}/dokumen", status_code=201, response_model=DokumenKeluar, response_model_exclude_none=True)
+def unggah_dokumen(
+    id: int,
+    jenis: str | None = Form(None),
+    file: UploadFile | None = File(None),
+    db: Session = Depends(ambil_db),
+    akun: Akun = Depends(akun_masuk),
+):
+    """Unggah dokumen di halaman Detail. PKS dan adendum menjadi versi baru dengan data yang sama."""
+    if jenis not in JENIS_DOKUMEN:
+        raise galat_isian({"jenis": "Pilih jenis dokumen: PKS utama, Adendum, BAST, atau Lainnya."})
+    masuk = baca_berkas(file, "file", "Pilih file yang akan diunggah.")
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+
+    kunci: str | None = None
+    try:
+        if jenis in JENIS_BERVERSI:
+            simpan_versi_berlaku(k)
+        d, kunci = simpan_dokumen_baru(db, k, masuk, jenis, akun)
+        if jenis in JENIS_BERVERSI:
+            d.versi = ambil_versi(k)
+        naikkan_revisi(k)
+        catat_riwayat(db, akun, "unggah", f'Mengunggah {masuk.nama} ke "{k.nama}"', k.id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        if kunci:
+            berkas.hapus_berkas(kunci)
+        raise
+    db.refresh(d)
+    return ke_dokumen(d)
