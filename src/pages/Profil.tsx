@@ -15,7 +15,7 @@ import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
 import KepalaHalaman from '../components/KepalaHalaman'
 import { alamatPengingat } from '../lib/akun'
-import { pesanGalat } from '../lib/api'
+import { pesanGalat, pesanKolom } from '../lib/api'
 import { MIN_PANJANG_SANDI, useData, usePengguna } from '../lib/data'
 import { inisial } from '../lib/format'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -143,16 +143,20 @@ function DataDiri() {
   const [nama, setNama] = useState('')
   const [jabatan, setJabatan] = useState('')
   const [sudahDicoba, setSudahDicoba] = useState(false)
+  const [menyimpan, setMenyimpan] = useState(false)
+  // Pesan per kotak dari server (galat 422). Dihapus saat isian kotak itu diubah.
+  const [galatServer, setGalatServer] = useState({ nama: '', jabatan: '' })
 
   const galat = {
-    nama: sudahDicoba && !nama.trim() ? 'Isi nama lengkap.' : '',
-    jabatan: sudahDicoba && !jabatan.trim() ? 'Isi jabatan, misalnya Tim Pengadaan.' : '',
+    nama: sudahDicoba && !nama.trim() ? 'Isi nama lengkap.' : galatServer.nama,
+    jabatan: sudahDicoba && !jabatan.trim() ? 'Isi jabatan, misalnya Tim Pengadaan.' : galatServer.jabatan,
   }
 
   function mulaiUbah() {
     setNama(pengguna.nama)
     setJabatan(pengguna.jabatan)
     setSudahDicoba(false)
+    setGalatServer({ nama: '', jabatan: '' })
     setMengubah(true)
   }
 
@@ -163,11 +167,23 @@ function DataDiri() {
       document.getElementById(!nama.trim() ? 'profil-nama' : 'profil-jabatan')?.focus()
       return
     }
+    if (menyimpan) return
+    setMenyimpan(true)
     try {
       await ubahProfil({ nama, jabatan })
     } catch (e) {
-      tampilkanToast(pesanGalat(e))
+      // Galat per kotak ditaruh di bawah kotaknya; galat lain (server mati, sesi habis) lewat toast.
+      // Isian tetap utuh supaya bisa dicoba lagi.
+      const dariServer = { nama: pesanKolom(e, 'nama'), jabatan: pesanKolom(e, 'jabatan') }
+      setGalatServer(dariServer)
+      if (dariServer.nama || dariServer.jabatan) {
+        document.getElementById(dariServer.nama ? 'profil-nama' : 'profil-jabatan')?.focus()
+      } else {
+        tampilkanToast(pesanGalat(e))
+      }
       return
+    } finally {
+      setMenyimpan(false)
     }
     setMengubah(false)
     tampilkanToast('Profil tersimpan')
@@ -202,7 +218,10 @@ function DataDiri() {
                   {...props}
                   autoComplete="name"
                   value={nama}
-                  onChange={(e) => setNama(e.target.value)}
+                  onChange={(e) => {
+                    setNama(e.target.value)
+                    setGalatServer((g) => ({ ...g, nama: '' }))
+                  }}
                   className={`${KELAS_ISIAN} h-11`}
                 />
               )}
@@ -213,7 +232,10 @@ function DataDiri() {
                   {...props}
                   autoComplete="organization-title"
                   value={jabatan}
-                  onChange={(e) => setJabatan(e.target.value)}
+                  onChange={(e) => {
+                    setJabatan(e.target.value)
+                    setGalatServer((g) => ({ ...g, jabatan: '' }))
+                  }}
                   className={`${KELAS_ISIAN} h-11`}
                 />
               )}
@@ -226,8 +248,13 @@ function DataDiri() {
             <button type="button" onClick={() => setMengubah(false)} className={KELAS_TOMBOL_KEDUA}>
               Batal
             </button>
-            <button type="submit" className={`${KELAS_TOMBOL_KEDUA} border-galaxy-900`}>
-              Simpan profil
+            <button
+              type="submit"
+              disabled={menyimpan}
+              aria-busy={menyimpan}
+              className={`${KELAS_TOMBOL_KEDUA} border-galaxy-900 disabled:cursor-not-allowed disabled:opacity-60`}
+            >
+              {menyimpan ? 'Menyimpan…' : 'Simpan profil'}
             </button>
           </div>
         </form>
@@ -257,6 +284,7 @@ function KeamananAkun() {
   const [isi, setIsi] = useState<Record<KolomSandi, string>>({ lama: '', baru: '', ulang: '' })
   const [lihat, setLihat] = useState(false)
   const [galat, setGalat] = useState<Record<KolomSandi, string>>({ lama: '', baru: '', ulang: '' })
+  const [menyimpan, setMenyimpan] = useState(false)
 
   function periksa(): Record<KolomSandi, string> {
     return {
@@ -281,16 +309,28 @@ function KeamananAkun() {
       document.getElementById(`sandi-${salah}`)?.focus()
       return
     }
+    if (menyimpan) return
+    setMenyimpan(true)
     try {
       await gantiSandi(isi.lama, isi.baru)
     } catch (e) {
-      tampilkanToast(pesanGalat(e))
+      // Sandi saat ini salah (kolom sandiLama) atau sandi baru ditolak server (kolom sandiBaru, misalnya terlalu panjang).
+      const lama = pesanKolom(e, 'sandiLama')
+      const baru = pesanKolom(e, 'sandiBaru')
+      if (lama || baru) {
+        setGalat({ lama, baru, ulang: '' })
+        document.getElementById(lama ? 'sandi-lama' : 'sandi-baru')?.focus()
+      } else {
+        tampilkanToast(pesanGalat(e))
+      }
       return
+    } finally {
+      setMenyimpan(false)
     }
     setIsi({ lama: '', baru: '', ulang: '' })
     setGalat({ lama: '', baru: '', ulang: '' })
     setLihat(false)
-    tampilkanToast('Kata sandi tersimpan. Pakai kata sandi baru saat masuk lagi.')
+    tampilkanToast('Kata sandi tersimpan. Perangkat lain yang masih masuk akan diminta masuk lagi.')
   }
 
   const kolom: { id: KolomSandi; label: string; petunjuk?: string; autoComplete: string; penuh?: boolean }[] = [
@@ -336,8 +376,8 @@ function KeamananAkun() {
             />
             Tampilkan kata sandi
           </label>
-          <button type="submit" className={KELAS_TOMBOL_UTAMA}>
-            Simpan kata sandi
+          <button type="submit" disabled={menyimpan} aria-busy={menyimpan} className={KELAS_TOMBOL_UTAMA}>
+            {menyimpan ? 'Menyimpan…' : 'Simpan kata sandi'}
           </button>
         </div>
       </form>
