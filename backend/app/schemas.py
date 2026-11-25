@@ -113,3 +113,18 @@ class IsianKontrakBaru(SkemaDasar):
     tanggal_berakhir: date
     nilai: int
     ketentuan: KetentuanSkema = Field(default_factory=KetentuanSkema)
+
+
+class IsianUbahKontrak(SkemaDasar):
+    """Ubah kontrak: `revisi` wajib (revisi terakhir yang dibaca), field lain hanya yang berubah."""
+
+    revisi: int
+    nama: str | None = Field(default=None, max_length=300)
+    penyedia: str | None = Field(default=None, max_length=300)
+    nomor_pks: str | None = Field(default=None, max_length=100)
+    tanggal_pks: date | None = None
+    tanggal_mulai: date | None = None
+    tanggal_berakhir: date | None = None
+    nilai: int | None = None
+    ketentuan: KetentuanSkema | None = None
+    perpanjangan: Literal["belum", "proses", "diperpanjang", "tidak"] | None = None

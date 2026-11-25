@@ -7,7 +7,8 @@ import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from sqlalchemy import select
+from fastapi import Response
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -18,10 +19,10 @@ from app.format import hari_ini
 from app.galat import GalatApi
 from app.models import NILAI_MAKS, Akun, Dokumen, Kontrak
 from app.riwayat import catat_riwayat
-from app.schemas import IsianKontrakBaru, KontrakKeluar
+from app.schemas import IsianKontrakBaru, IsianUbahKontrak, KontrakKeluar
 from app.tampil import ke_kontrak
 from app.unggahan import BerkasMasuk, baca_berkas, baca_data, galat_isian
-from app.versi import ambil_versi
+from app.versi import ambil_versi, simpan_versi_berlaku
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +82,56 @@ def galat_integritas(db: Session, e: IntegrityError, nomor_pks: str) -> Exceptio
         lain = db.scalars(select(Kontrak.nama).where(Kontrak.nomor_pks == nomor_pks)).first()
         return _galat_nomor_dipakai(lain or "lain")
     return e
+
+
+def cek_revisi(k: Kontrak, revisi: int) -> None:
+    if k.revisi != revisi:
+        raise GalatApi(
+            409,
+            "DATA_SUDAH_BERUBAH",
+            "Kontrak ini baru saja diubah orang lain. Muat ulang untuk melihat data terbaru.",
+        )
+
+
+def naikkan_revisi(k: Kontrak) -> None:
+    k.revisi += 1
+    k.diubah_pada = func.now()
+
+
+# Kolom isian (camelCase di API) -> atribut model.
+_KOLOM_UBAH = {
+    "nama": "nama",
+    "penyedia": "penyedia",
+    "nomor_pks": "nomor_pks",
+    "tanggal_pks": "tanggal_pks",
+    "tanggal_mulai": "tanggal_mulai",
+    "tanggal_berakhir": "tanggal_berakhir",
+    "nilai": "nilai",
+    "perpanjangan": "perpanjangan",
+}
+
+
+def nilai_ubahan(db: Session, k: Kontrak, isi: IsianUbahKontrak) -> dict:
+    """Atribut model yang akan diganti. Data lama dan baru digabung dulu lalu diperiksa seperti form ubah."""
+    baru: dict = {}
+    for kolom, atribut in _KOLOM_UBAH.items():
+        nilai = getattr(isi, kolom)
+        if nilai is not None:
+            baru[atribut] = nilai.strip() if isinstance(nilai, str) else nilai
+    if isi.ketentuan is not None:
+        for bagian in ("pengakhiran", "denda", "jaminan", "keterangan"):
+            baru[f"ketentuan_{bagian}"] = getattr(isi.ketentuan, bagian).strip()
+    gabung = {a: baru.get(a, getattr(k, a)) for a in _KOLOM_UBAH.values()}
+    galat = cek_isian(
+        gabung["nama"], gabung["penyedia"], gabung["nomor_pks"], gabung["tanggal_mulai"],
+        gabung["tanggal_berakhir"], gabung["nilai"],
+    )
+    if galat:
+        raise galat_isian(galat)
+    if gabung["nomor_pks"] != k.nomor_pks:
+        cek_nomor_unik(db, gabung["nomor_pks"], k.id)
+    # Hanya yang benar-benar berbeda.
+    return {a: v for a, v in baru.items() if getattr(k, a) != v}
 
 
 def simpan_dokumen_baru(
@@ -165,3 +216,83 @@ def tambah(
         raise
     db.refresh(k)
     return ke_kontrak(k)
+
+
+@router.patch("/{id}", response_model=KontrakKeluar, response_model_exclude_none=True)
+def ubah(id: int, isi: IsianUbahKontrak, db: Session = Depends(ambil_db), akun: Akun = Depends(akun_masuk)):
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    cek_revisi(k, isi.revisi)
+    ubahan = nilai_ubahan(db, k, isi)
+    if not ubahan:
+        db.rollback()
+        return ke_kontrak(k)
+    for atribut, nilai in ubahan.items():
+        setattr(k, atribut, nilai)
+    naikkan_revisi(k)
+    catat_riwayat(db, akun, "ubah", f'Mengubah kontrak "{k.nama}"', k.id)
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise galat_integritas(db, e, ubahan.get("nomor_pks", "")) from None
+    db.refresh(k)
+    return ke_kontrak(k)
+
+
+@router.post("/{id}/pks", response_model=KontrakKeluar, response_model_exclude_none=True)
+def ganti_pks(
+    id: int,
+    data: str | None = Form(None),
+    filePks: UploadFile | None = File(None),  # noqa: N803
+    db: Session = Depends(ambil_db),
+    akun: Akun = Depends(akun_masuk),
+):
+    """Form ubah dengan PKS pengganti: data dan file disimpan bersama. PKS lama tetap ada sebagai riwayat."""
+    isi = baca_data(data, IsianUbahKontrak)
+    k = ambil_kontrak_atau_404(db, id, kunci=True)
+    cek_revisi(k, isi.revisi)
+    ubahan = nilai_ubahan(db, k, isi)
+    masuk = baca_berkas(filePks, "filePks", "Unggah file PKS pengganti.")
+
+    kunci: str | None = None
+    try:
+        # Versi yang sedang berlaku menyimpan datanya dulu, baru data kontrak diganti.
+        simpan_versi_berlaku(k)
+        for atribut, nilai in ubahan.items():
+            setattr(k, atribut, nilai)
+        d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun)
+        d.versi = ambil_versi(k)
+        naikkan_revisi(k)
+        catat_riwayat(db, akun, "ubah", f'Mengubah kontrak "{k.nama}" dan mengganti file PKS dengan {masuk.nama}', k.id)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        if kunci:
+            berkas.hapus_berkas(kunci)
+        if isinstance(e, IntegrityError):
+            raise galat_integritas(db, e, ubahan.get("nomor_pks", "")) from None
+        raise
+    db.refresh(k)
+    return ke_kontrak(k)
+
+
+@router.delete("/{id}", status_code=204)
+def hapus(id: int, db: Session = Depends(ambil_db), akun: Akun = Depends(akun_masuk)):
+    """Hapus permanen (tanpa arsip). Sudah tidak ada: tetap 204, supaya aman diulang."""
+    k = db.scalars(
+        select(Kontrak).where(Kontrak.id == id).options(selectinload(Kontrak.dokumen)).with_for_update(of=Kontrak)
+    ).first()
+    if k is None:
+        return Response(status_code=204)
+    kunci_berkas = [d.kunci_berkas for d in k.dokumen]
+    # Nama dan nomor PKS disimpan di catatan, karena kontraknya sudah tidak ada.
+    catat_riwayat(db, akun, "hapus", f'Menghapus kontrak "{k.nama}" ({k.nomor_pks})')
+    db.delete(k)
+    db.commit()
+    # File dihapus setelah baris terhapus. File yang gagal dihapus hanya dicatat di log.
+    for kunci in kunci_berkas:
+        try:
+            berkas.hapus_berkas(kunci)
+        except Exception:
+            log.exception("Berkas %s gagal dihapus setelah kontrak %s dihapus.", kunci, id)
+    return Response(status_code=204)
