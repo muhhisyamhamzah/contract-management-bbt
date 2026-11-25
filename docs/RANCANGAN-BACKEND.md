@@ -303,6 +303,9 @@ ASAL_FRONTEND=https://...   # CORS
 1. Kerangka: config, database, migrasi awal untuk `akun` dan `kontrak`, `seed.py` dengan data contoh **fiktif**
    (berkata "Contoh", bukan isi PKS asli).
 2. Auth: masuk, saya, ganti sandi, batas percobaan. Frontend: halaman Masuk dan `PenyediaData` memakai token.
+   **Sudah (25 Nov 2026).** Masuk, pemulihan sesi, ubah profil, dan ganti sandi di website lewat API; mode contoh
+   untuk masuk dihapus (website wajib backend). Kontrak, daftar akun, riwayat, dan email pengingat di website masih
+   data contoh di memori sampai langkah 3 dan 5.
 3. Kontrak: GET, POST, PATCH, DELETE, selesai, buka kembali, riwayat. Frontend: Beranda, Kontrak, Detail, form.
 4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi.
 5. Akun (admin) dan Profil.
@@ -322,4 +325,5 @@ Setiap langkah bisa dipakai sendiri. Selama langkah 3 belum selesai, data contoh
 | Database produksi di akun siapa dan di negara mana | tim IT / hukum | Database **produksi** harus atas nama akun kantor, bukan akun pribadi pengembang. Neon terdekat ada di Singapura; perlu dicek apakah data kontrak instansi boleh disimpan di luar Indonesia. Selama pengembangan dipakai database terpisah berisi data **fiktif** saja. |
 | Pesan "akun tidak ditemukan" boleh dibedakan? | tim IT | keamanan halaman Masuk |
 | Lama kunci setelah gagal masuk, lama sesi | tim IT | `batas_masuk.py`, `JWT_MENIT` |
+| [TERBUKA] Alamat backend untuk build produksi | tim IT | `VITE_API_URL` wajib diisi saat `npm run build` untuk server kantor. Bawaan `http://localhost:8000` hanya untuk pengembangan. |
 | Template Excel impor data awal | atasan | endpoint impor (belum dirancang) |

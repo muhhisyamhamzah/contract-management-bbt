@@ -1,4 +1,37 @@
-# React + TypeScript + Vite
+# Contract Management BBT
+
+Website pencatatan dan pemantauan kontrak (PKS) Badan Bank Tanah. Aturan proyek: `CLAUDE.md`.
+Rancangan backend: `docs/RANCANGAN-BACKEND.md`.
+
+## Menjalankan website
+
+Website wajib memakai backend: masuk, sesi, profil, dan ganti kata sandi lewat API (fase 2, 25 Nov 2026).
+Data kontrak, daftar akun di Admin, dan riwayat masih data contoh di browser sampai fase berikutnya.
+
+Butuh dua terminal:
+
+1. **Backend** (port 8000). Persiapan sekali saja ada di `backend/README.md` (`.env`, migrasi, `seed.py`).
+   ```bash
+   cd backend
+   .venv/bin/uvicorn app.main:app --port 8000
+   ```
+2. **Frontend** (port 5173, tidak boleh pindah port karena backend hanya mengizinkan alamat ini).
+   ```bash
+   npm install
+   npm run dev
+   ```
+   Buka `http://localhost:5173`.
+
+- Alamat backend bawaan `http://localhost:8000`. Kalau berbeda, salin `.env.example` menjadi `.env.local` dan ubah
+  `VITE_API_URL`. Saat build untuk server kantor, `VITE_API_URL` WAJIB diisi alamat backend yang sebenarnya.
+- Akun contoh fiktif (sandi `contoh123`) hanya ada kalau `seed.py` sudah dijalankan dengan `--contoh` di database
+  pengembangan (lihat `backend/README.md`). Jangan menjalankannya di database produksi.
+- Uji frontend: `npm test` (Vitest, fungsi di `src/lib`). Uji backend: `cd backend && .venv/bin/pytest`.
+
+---
+
+## Catatan templat Vite
+
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
