@@ -37,5 +37,6 @@ mockup/*.png
 
 # Backend Python
 backend/.venv/
+backend/berkas/
 __pycache__/
 .pytest_cache/

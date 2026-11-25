@@ -37,11 +37,15 @@ if _alamat.database_url_uji:
 # Nilai uji, dipasang sebelum app diimpor supaya validator JWT_SECRET tidak menolak.
 os.environ.setdefault("JWT_SECRET", "uji-" + "x" * 40)
 os.environ["LAMA_KUNCI_DETIK"] = "300"
+# File uji ditulis ke folder sementara, bukan backend/berkas.
+import tempfile
+
+os.environ["FOLDER_BERKAS"] = tempfile.mkdtemp(prefix="berkas-uji-")
 
 import pytest
 from fastapi.testclient import TestClient
 
-_TABEL = "akun, kontrak, riwayat, percobaan_masuk"
+_TABEL = "akun, kontrak, riwayat, percobaan_masuk, dokumen, kunci_idempotensi"
 SANDI_CONTOH = "sandi-contoh-1"
 
 
@@ -89,6 +93,23 @@ def buat_akun(db):
         return akun
 
     return _buat
+
+
+@pytest.fixture
+def folder_berkas():
+    """Folder berkas uji, dikosongkan di awal setiap uji."""
+    import shutil
+
+    from app import berkas
+
+    shutil.rmtree(berkas.FOLDER, ignore_errors=True)
+    berkas.FOLDER.mkdir(parents=True, exist_ok=True)
+    return berkas.FOLDER
+
+
+def isi_folder(folder) -> list:
+    """Semua file (bukan folder) di dalam folder berkas."""
+    return [p for p in folder.rglob("*") if p.is_file()]
 
 
 @pytest.fixture

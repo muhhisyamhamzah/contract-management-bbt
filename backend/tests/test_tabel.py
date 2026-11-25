@@ -131,4 +131,62 @@ def test_perintah_alembic_bisa_dijalankan_dari_folder_backend(_skema_uji):
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     hasil = subprocess.run([str(alembic), "current"], capture_output=True, text=True, env=env, cwd=Path(__file__).parents[1])
     assert hasil.returncode == 0, hasil.stderr[-500:]
-    assert "0001" in hasil.stdout
+    assert "(head)" in hasil.stdout
+
+
+# --- Fase 3A: dokumen dan kunci idempotensi ---
+
+
+def simpan_dokumen(db, kontrak, **ubah):
+    from app.models import Dokumen
+
+    isi = dict(
+        kontrak_id=kontrak.id,
+        nama="PKS Contoh.pdf",
+        jenis="PKS utama",
+        ukuran=10,
+        tipe_isi="application/pdf",
+        tanggal=date(2026, 1, 5),
+        kunci_berkas=f"kontrak/{kontrak.id}/contoh",
+    )
+    isi.update(ubah)
+    d = Dokumen(**isi)
+    db.add(d)
+    db.commit()
+    return d
+
+
+def test_dokumen_jenis_dibatasi(db):
+    k = simpan_kontrak(db)
+    with pytest.raises(IntegrityError, match="ck_dokumen_jenis"):
+        simpan_dokumen(db, k, jenis="Foto")
+
+
+def test_dokumen_ikut_terhapus_bersama_kontrak(db):
+    from app.models import Dokumen, Kontrak
+
+    k = simpan_kontrak(db)
+    simpan_dokumen(db, k)
+    db.delete(db.get(Kontrak, k.id))
+    db.commit()
+    assert db.scalars(select(Dokumen)).all() == []
+
+
+def test_kunci_berkas_unik(db):
+    k = simpan_kontrak(db)
+    simpan_dokumen(db, k, kunci_berkas="kontrak/1/sama")
+    with pytest.raises(IntegrityError, match="uq_dokumen_kunci_berkas"):
+        simpan_dokumen(db, k, kunci_berkas="kontrak/1/sama")
+
+
+def test_kunci_idempotensi_unik_per_akun(db, buat_akun):
+    from app.models import KunciIdempotensi
+
+    a = buat_akun()
+    b = buat_akun(email="dewi.contoh@bbt.go.id", nama="Dewi Contoh")
+    db.add(KunciIdempotensi(akun_id=a.id, kunci="k-1", hash_permintaan="0" * 64, keadaan="berjalan"))
+    db.add(KunciIdempotensi(akun_id=b.id, kunci="k-1", hash_permintaan="0" * 64, keadaan="berjalan"))
+    db.commit()
+    db.add(KunciIdempotensi(akun_id=a.id, kunci="k-1", hash_permintaan="1" * 64, keadaan="berjalan"))
+    with pytest.raises(IntegrityError):
+        db.commit()

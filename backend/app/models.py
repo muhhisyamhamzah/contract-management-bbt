@@ -17,7 +17,8 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -27,6 +28,8 @@ KOSONG = text("''")
 PERAN = ("pengguna", "admin")
 PERPANJANGAN = ("belum", "proses", "diperpanjang", "tidak")
 AKSI_RIWAYAT = ("tambah", "ubah", "hapus", "selesai", "unggah", "akun")
+JENIS_DOKUMEN = ("PKS utama", "Adendum", "BAST", "Lainnya")
+KEADAAN_IDEMPOTENSI = ("berjalan", "selesai")
 # Batas nilai kontrak: 15 digit (Rp 999 triliun), masih aman sebagai angka di JavaScript.
 NILAI_MAKS = 999_999_999_999_999
 
@@ -94,6 +97,14 @@ class Kontrak(Base):
     dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
     diubah_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
 
+    # Dokumen urut dari yang paling lama (sama dengan urutkanDokumen di frontend).
+    dokumen: Mapped[list["Dokumen"]] = relationship(
+        back_populates="kontrak",
+        order_by="(Dokumen.tanggal, Dokumen.id)",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
 
 class Riwayat(Base):
     __tablename__ = "riwayat"
@@ -121,3 +132,48 @@ class PercobaanMasuk(Base):
     akun_id: Mapped[int] = mapped_column(ForeignKey("akun.id", ondelete="CASCADE"))
     waktu: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
     berhasil: Mapped[bool] = mapped_column(Boolean)
+
+
+class Dokumen(Base):
+    """File kontrak. Isinya di berkas.py (disk sekarang, R2 di fase 4); di sini hanya keterangannya."""
+
+    __tablename__ = "dokumen"
+    __table_args__ = (
+        UniqueConstraint("kunci_berkas", name="uq_dokumen_kunci_berkas"),
+        CheckConstraint(_pilihan("jenis", JENIS_DOKUMEN), name="ck_dokumen_jenis"),
+        Index("ix_dokumen_kontrak_id", "kontrak_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kontrak_id: Mapped[int] = mapped_column(ForeignKey("kontrak.id", ondelete="CASCADE"))
+    # Nama file asli (sudah dibersihkan), hanya untuk tampilan dan nama unduhan.
+    nama: Mapped[str] = mapped_column(String(255))
+    jenis: Mapped[str] = mapped_column(String(20))
+    ukuran: Mapped[int] = mapped_column(BigInteger)
+    tipe_isi: Mapped[str] = mapped_column(String(150))
+    tanggal: Mapped[date] = mapped_column(Date)
+    kunci_berkas: Mapped[str] = mapped_column(String(200))
+    # Data kontrak saat dokumen ini berlaku (VersiKontrak, camelCase). Hanya PKS dan adendum.
+    versi: Mapped[dict | None] = mapped_column(JSONB)
+    diunggah_oleh: Mapped[int | None] = mapped_column(ForeignKey("akun.id", ondelete="SET NULL"))
+    dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
+
+    kontrak: Mapped[Kontrak] = relationship(back_populates="dokumen")
+
+
+class KunciIdempotensi(Base):
+    """Idempotency-Key per akun: permintaan yang diulang dengan kunci sama tidak membuat data ganda."""
+
+    __tablename__ = "kunci_idempotensi"
+    __table_args__ = (
+        CheckConstraint(_pilihan("keadaan", KEADAAN_IDEMPOTENSI), name="ck_kunci_idempotensi_keadaan"),
+        Index("ix_kunci_idempotensi_dibuat_pada", "dibuat_pada"),
+    )
+
+    akun_id: Mapped[int] = mapped_column(ForeignKey("akun.id", ondelete="CASCADE"), primary_key=True)
+    kunci: Mapped[str] = mapped_column(String(100), primary_key=True)
+    hash_permintaan: Mapped[str] = mapped_column(String(64))
+    keadaan: Mapped[str] = mapped_column(String(10))
+    status_jawaban: Mapped[int | None] = mapped_column(Integer)
+    jawaban: Mapped[dict | None] = mapped_column(JSONB)
+    dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)

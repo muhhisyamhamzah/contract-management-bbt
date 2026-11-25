@@ -25,6 +25,13 @@ class Pengaturan(BaseSettings):
     # Alamat frontend yang boleh memanggil API (CORS), dipisah koma.
     asal_frontend: str = "http://localhost:5173"
 
+    # File kontrak disimpan di folder ini (relatif terhadap folder backend/) sampai fase 4 memakai Cloudflare R2.
+    folder_berkas: str = "berkas"
+    # [ASUMSI] batas ukuran satu file; batas resmi masih ditanyakan ke atasan.
+    maks_ukuran_berkas_mb: int = 25
+    # Lama tautan file (pratinjau dan unduh) berlaku, dalam menit.
+    tautan_menit: int = 10
+
     @field_validator("jwt_secret")
     @classmethod
     def _rahasia_kuat(cls, nilai: str) -> str:
