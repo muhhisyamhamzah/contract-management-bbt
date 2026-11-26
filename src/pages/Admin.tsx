@@ -14,6 +14,7 @@ import DialogTambahAkun from '../components/DialogTambahAkun'
 import KepalaHalaman from '../components/KepalaHalaman'
 import Ikon from '../components/Ikon'
 import KartuSandiSementara from '../components/KartuSandiSementara'
+import GagalMuat from '../components/GagalMuat'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import { ALASAN_NONAKTIF } from '../lib/akun'
 import { useData, usePengguna } from '../lib/data'
@@ -43,14 +44,20 @@ type IsiKartuSandi = { nama: string; email: string; sandi: string; judul: string
 /** Tab riwayat: semua perubahan dari server, terbaru dulu, 50 per halaman. Perubahan akun di daftar akun contoh
  * belum tercatat di sini sampai fase 5. */
 function RiwayatAdmin() {
-  const { daftar, dimuat, galat, adaLagi, muatLagi } = useRiwayat({ batas: 50 })
+  const { daftar, dimuat, galat, adaLagi, muatLagi, muatUlang } = useRiwayat({ batas: 50 })
   const [memuat, setMemuat] = useState(false)
 
-  if (galat && !dimuat) return <p role="alert" className="m-0 pt-6 text-hapus-teks">{galat}</p>
+  if (galat && !dimuat) return <GagalMuat judul="Riwayat belum bisa dimuat." pesan={galat} onCobaLagi={muatUlang} kelas="pt-6" />
   if (!dimuat) return <p role="status" className="m-0 pt-6 text-teks-lembut">Memuat riwayat…</p>
   return (
     <div className="flex flex-col gap-4 pt-6">
       <RiwayatKontrak daftar={daftar} />
+      {/* Halaman berikutnya gagal dimuat: daftar yang sudah ada tetap, tombol di bawah dipakai untuk mencoba lagi. */}
+      {galat && (
+        <p role="alert" className="m-0 text-center font-semibold text-hapus-teks">
+          Riwayat berikutnya belum bisa dimuat. {galat}
+        </p>
+      )}
       {adaLagi && (
         <button
           type="button"

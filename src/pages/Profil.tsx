@@ -14,6 +14,7 @@ import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
 import KepalaHalaman from '../components/KepalaHalaman'
+import TombolProses from '../components/TombolProses'
 import { alamatPengingat } from '../lib/akun'
 import { pesanGalat, pesanKolom, sesiBerganti } from '../lib/api'
 import { MIN_PANJANG_SANDI, useData, usePengguna } from '../lib/data'
@@ -250,14 +251,14 @@ function DataDiri() {
             <button type="button" onClick={() => setMengubah(false)} className={KELAS_TOMBOL_KEDUA}>
               Batal
             </button>
-            <button
+            <TombolProses
               type="submit"
-              disabled={menyimpan}
-              aria-busy={menyimpan}
-              className={`${KELAS_TOMBOL_KEDUA} border-galaxy-900 disabled:cursor-not-allowed disabled:opacity-60`}
+              sibuk={menyimpan}
+              labelSibuk="Menyimpan…"
+              className={`${KELAS_TOMBOL_KEDUA} border-galaxy-900`}
             >
-              {menyimpan ? 'Menyimpan…' : 'Simpan profil'}
-            </button>
+              Simpan profil
+            </TombolProses>
           </div>
         </form>
       ) : (
@@ -380,9 +381,9 @@ function KeamananAkun() {
             />
             Tampilkan kata sandi
           </label>
-          <button type="submit" disabled={menyimpan} aria-busy={menyimpan} className={KELAS_TOMBOL_UTAMA}>
-            {menyimpan ? 'Menyimpan…' : 'Simpan kata sandi'}
-          </button>
+          <TombolProses type="submit" sibuk={menyimpan} labelSibuk="Menyimpan…" className={KELAS_TOMBOL_UTAMA}>
+            Simpan kata sandi
+          </TombolProses>
         </div>
       </form>
     </KartuBagian>

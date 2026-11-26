@@ -81,6 +81,8 @@ class DokumenKeluar(SkemaDasar):
     jenis: Literal["PKS utama", "Adendum", "BAST", "Lainnya"]
     ukuran: int
     tanggal: str
+    # Tipe isi file seperti yang dikirim server saat dibuka, supaya website memutuskan pratinjau dengan cara yang sama.
+    tipe_isi: str
     versi: dict | None = None
 
 

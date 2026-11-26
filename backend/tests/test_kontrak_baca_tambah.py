@@ -34,6 +34,8 @@ def test_tambah_kontrak_dengan_pks(klien, token_wahyu, folder_berkas):
     [d] = k["dokumen"]
     assert d["jenis"] == "PKS utama" and d["nama"] == "PKS Contoh.pdf" and d["ukuran"] == 15 and "url" not in d
     assert d["id"].isdigit()
+    # Tipe isi dikirim supaya website memutuskan pratinjau sama seperti server (temuan audit 26 Nov 2026).
+    assert d["tipeIsi"] == "application/pdf"
     # Tanggal dokumen PKS awal = tanggal PKS (temuan tinjauan akhir), bukan hari unggah.
     assert d["tanggal"] == ISIAN["tanggalPks"] != datetime.now(ZONA).date().isoformat()
     assert d["versi"]["nomorPks"] == "001/CONTOH/PKS/2026" and d["versi"]["nilai"] == 150000000

@@ -19,6 +19,7 @@ import KeadaanKosong from '../components/KeadaanKosong'
 import PratinjauDokumen from '../components/PratinjauDokumen'
 import MenuDropdown from '../components/MenuDropdown'
 import DialogUnduhExcel from '../components/DialogUnduhExcel'
+import GagalMuat from '../components/GagalMuat'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import { pesanGalat, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
@@ -424,9 +425,7 @@ function DetailKontrak() {
           {!riwayatServer.dimuat ? (
             <KartuBagian id="riwayat" judul="Riwayat">
               {riwayatServer.galat ? (
-                <p role="alert" className="m-0 py-4 text-center text-hapus-teks">
-                  Riwayat belum bisa dimuat. {riwayatServer.galat}
-                </p>
+                <GagalMuat judul="Riwayat belum bisa dimuat." pesan={riwayatServer.galat} onCobaLagi={riwayatServer.muatUlang} />
               ) : (
                 <p role="status" className="m-0 py-4 text-center text-teks-lembut">
                   Memuat riwayat…

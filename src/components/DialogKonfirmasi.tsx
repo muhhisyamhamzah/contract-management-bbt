@@ -3,6 +3,7 @@
 // dan tombol Escape menutupnya (dianggap Batal).
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import TombolProses from './TombolProses'
 
 type Props = {
   terbuka: boolean
@@ -22,7 +23,10 @@ type Props = {
   lebar?: boolean
   /** Tanpa tombol Batal (dialog informasi, misalnya kartu kata sandi sementara). */
   tanpaBatal?: boolean
-  /** Sedang menunggu server: kedua tombol mati, Escape diabaikan, tombol konfirmasi berteks "Menyimpan…". */
+  /**
+   * Sedang menunggu server: klik kedua tombol dan Escape diabaikan, tombol konfirmasi berteks "Menyimpan…" (dibacakan).
+   * Tombol tidak dibuat disabled supaya fokus tetap di dalam dialog (lihat TombolProses).
+   */
   memproses?: boolean
   /** Teks tombol konfirmasi selama memproses. Bawaan "Menyimpan…". */
   labelMemproses?: string
@@ -49,12 +53,36 @@ function DialogKonfirmasi({
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
 
+  // Elemen yang fokus saat dialog dibuka (biasanya tombol pemicunya).
+  const pemicu = useRef<Element | null>(null)
+
   // Buka atau tutup <dialog> mengikuti nilai "terbuka".
   useEffect(() => {
     const el = dialog.current
     if (!el) return
-    if (terbuka && !el.open) el.showModal()
-    if (!terbuka && el.open) el.close()
+    if (terbuka && !el.open) {
+      pemicu.current = document.activeElement
+      el.showModal()
+    }
+    if (!terbuka && el.open) {
+      el.close()
+      // Browser mengembalikan fokus ke pemicu. Tapi pemicu bisa sudah hilang (misalnya "Tandai selesai" berganti
+      // "Buka kembali" setelah berhasil), sehingga fokus jatuh ke <body> dan pengguna keyboard mulai lagi dari atas
+      // halaman (temuan harden 26 Nov 2026). Cadangannya: judul halaman, sama dengan tautan "Lewati ke konten".
+      requestAnimationFrame(() => {
+        // Fokus yang masih tertinggal di tombol dialog yang sudah tertutup juga dianggap hilang.
+        const aktif = document.activeElement
+        if (aktif && aktif !== document.body && !el.contains(aktif)) return
+        const p = pemicu.current
+        // Pemicu dari menu titik tiga sudah tertutup saat dialog dibuka, sehingga yang tercatat <body>: lewati.
+        const tujuan = p instanceof HTMLElement && p !== document.body && p.isConnected ? p : null
+        if (tujuan) return tujuan.focus()
+        const judul = document.querySelector<HTMLElement>('h1')
+        if (!judul) return
+        judul.setAttribute('tabindex', '-1')
+        judul.focus()
+      })
+    }
   }, [terbuka])
 
   return (
@@ -84,24 +112,27 @@ function DialogKonfirmasi({
         {!tanpaBatal && (
           <button
             type="button"
-            onClick={onBatal}
-            disabled={memproses}
-            className="h-12 cursor-pointer rounded-full border border-garis-input bg-white font-semibold text-judul disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => {
+              if (!memproses) onBatal()
+            }}
+            aria-disabled={memproses || undefined}
+            className="h-12 cursor-pointer rounded-full border border-garis-input bg-white font-semibold text-judul aria-disabled:cursor-wait aria-disabled:opacity-60"
           >
             {labelBatal}
           </button>
         )}
-        <button
+        <TombolProses
           type="button"
           onClick={onKonfirmasi}
-          disabled={konfirmasiNonaktif || memproses}
-          aria-busy={memproses}
+          disabled={konfirmasiNonaktif}
+          sibuk={memproses}
+          labelSibuk={labelMemproses}
           className={`h-12 cursor-pointer rounded-full border-none font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-            bahaya ? 'bg-hapus' : 'bg-galaxy-900 hover:bg-aksi'
+            bahaya ? 'bg-hapus' : 'bg-galaxy-900 hover:bg-aksi aria-disabled:hover:bg-galaxy-900'
           }`}
         >
-          {memproses ? labelMemproses : labelKonfirmasi}
-        </button>
+          {labelKonfirmasi}
+        </TombolProses>
       </div>
     </dialog>
   )

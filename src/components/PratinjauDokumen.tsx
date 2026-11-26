@@ -9,13 +9,11 @@
 import { useEffect, useState } from 'react'
 import { pesanGalat, sesiBerganti } from '../lib/api'
 import { formatTanggalSingkat, formatUkuranFile } from '../lib/format'
+import { bisaDipratinjau } from '../lib/pratinjau'
 import { KELAS_TOMBOL_KEDUA } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
 import type { Dokumen } from '../types/kontrak'
 import Ikon from './Ikon'
-
-/** Jenis file yang bisa ditampilkan langsung oleh browser. SVG tidak: server mengirimnya sebagai unduhan. */
-const BISA_DIPRATINJAU = /\.(pdf|png|jpe?g|gif|webp)$/i
 
 type Props = {
   dokumen: Dokumen | undefined
@@ -31,7 +29,7 @@ function PratinjauDokumen({ dokumen, ambilTautan }: Props) {
   const [cobaLagi, setCobaLagi] = useState(0)
 
   const dokumenId = dokumen?.id
-  const bisaDilihat = dokumen ? BISA_DIPRATINJAU.test(dokumen.nama) : false
+  const bisaDilihat = dokumen ? bisaDipratinjau(dokumen) : false
 
   // Tautan pratinjau diminta setiap kali dokumen yang dipilih berganti.
   useEffect(() => {

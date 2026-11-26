@@ -19,6 +19,7 @@ import KepalaHalaman from '../components/KepalaHalaman'
 import PanelAdendumDiproses from '../components/PanelAdendumDiproses'
 import PanelPengingatBulanIni from '../components/PanelPengingatBulanIni'
 import RingkasanStatus from '../components/RingkasanStatus'
+import GagalMuat from '../components/GagalMuat'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import {
   adendumDiproses,
@@ -150,9 +151,11 @@ function Beranda() {
             >
               {aktivitas.dimuat ? (
                 <RiwayatKontrak daftar={aktivitasTerakhir(aktivitas.daftar)} pesanKosong="Belum ada perubahan kontrak." />
+              ) : aktivitas.galat ? (
+                <GagalMuat judul="Aktivitas belum bisa dimuat." pesan={aktivitas.galat} onCobaLagi={aktivitas.muatUlang} />
               ) : (
                 <p role="status" className="m-0 py-4 text-center text-teks-lembut">
-                  {aktivitas.galat || 'Memuat aktivitas…'}
+                  Memuat aktivitas…
                 </p>
               )}
             </KartuBagian>

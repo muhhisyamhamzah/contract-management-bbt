@@ -27,7 +27,13 @@ def ke_akun(a: Akun) -> AkunKeluar:
 
 def ke_dokumen(d: Dokumen) -> DokumenKeluar:
     return DokumenKeluar(
-        id=str(d.id), nama=d.nama, jenis=d.jenis, ukuran=d.ukuran, tanggal=d.tanggal.isoformat(), versi=d.versi
+        id=str(d.id),
+        nama=d.nama,
+        jenis=d.jenis,
+        ukuran=d.ukuran,
+        tanggal=d.tanggal.isoformat(),
+        tipe_isi=d.tipe_isi,
+        versi=d.versi,
     )
 
 

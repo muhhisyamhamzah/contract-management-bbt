@@ -1,7 +1,8 @@
 // Dokumen kontrak di Detail: daftar pilihan (dropdown) bernomor dari dokumen paling lama ke paling baru,
 // misalnya 1. PKS awal, 2. Adendum 1, ... 6. Adendum 5 (Hisyam 18 Nov 2026), ditambah tombol unggah.
 // Memilih dokumen menampilkannya di pratinjau. PKS lama tidak pernah dihapus, jadi riwayatnya tetap ada.
-// Semua jenis file boleh diunggah. File dikirim ke server (fase 3B); jenisnya masih ditebak dari nama file.
+// Semua jenis file boleh diunggah. File dikirim ke server (fase 3B); jenisnya ditebak dari nama file lalu dipastikan
+// pengguna di dialog unggah.
 
 import { useId, useRef, useState } from 'react'
 import { urutkanDokumen } from '../lib/daftarKontrak'
@@ -15,7 +16,7 @@ type Props = {
   daftar: Dokumen[]
   /** Mengunggah file ke server. Toast berhasil/galat diurus pemanggil setelah server menjawab. */
   onUnggah: (file: File, jenis: JenisDokumen) => Promise<void>
-  /** Sedang mengunggah: tombol unggah mati. */
+  /** Sedang mengunggah: klik tombol unggah diabaikan (fokus tetap di tombol; status dibacakan dialog unggah). */
   mengunggah: boolean
   /** Dipanggil saat dokumen lain dipilih untuk dipratinjau. */
   onPilih: (id: string) => void
@@ -101,10 +102,11 @@ function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Pr
         />
         <button
           type="button"
-          disabled={mengunggah}
-          aria-busy={mengunggah}
-          onClick={() => masukanFile.current?.click()}
-          className={`${KELAS_TAUTAN_AKSI} disabled:cursor-not-allowed disabled:opacity-60`}
+          aria-disabled={mengunggah || undefined}
+          onClick={() => {
+            if (!mengunggah) masukanFile.current?.click()
+          }}
+          className={`${KELAS_TAUTAN_AKSI} aria-disabled:cursor-wait aria-disabled:opacity-60`}
         >
           <Ikon nama="unggah" ukuran={16} tebal={2.5} /> {mengunggah ? 'Mengunggah…' : 'Unggah file tambahan (adendum, BAST)'}
         </button>

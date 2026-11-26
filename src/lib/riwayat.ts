@@ -3,7 +3,7 @@
 // Pengguna biasa hanya menerima riwayat kontrak; riwayat akun hanya untuk admin (diatur server).
 //
 // Cara pakai:
-//   const { daftar, dimuat, galat, adaLagi, muatLagi } = useRiwayat({ kontrakId: kontrak.id, batas: 100 })
+//   const { daftar, dimuat, galat, adaLagi, muatLagi, muatUlang } = useRiwayat({ kontrakId: kontrak.id, batas: 100 })
 
 import { useCallback, useEffect, useState } from 'react'
 import type { CatatanRiwayat } from '../types/kontrak'
@@ -19,6 +19,8 @@ export type HasilRiwayat = {
   galat: string
   adaLagi: boolean
   muatLagi: () => Promise<void>
+  /** Memuat ulang halaman pertama, misalnya dari tombol "Coba lagi" setelah galat. */
+  muatUlang: () => void
 }
 
 function alamat(kontrakId: string | undefined, batas: number, sebelum?: string): string {
@@ -52,6 +54,7 @@ export function useRiwayat({ kontrakId, batas = 20 }: { kontrakId?: string; bata
   const { nomorPerubahan } = useData()
   const kunci = `${kontrakId ?? ''}|${batas}`
   const [keadaan, setKeadaan] = useState<KeadaanRiwayat | null>(null)
+  const [cobaKe, setCobaKe] = useState(0)
 
   useEffect(() => {
     // Jawaban dari permintaan yang sudah basi (saringan berganti, komponen dilepas) diabaikan.
@@ -69,7 +72,7 @@ export function useRiwayat({ kontrakId, batas = 20 }: { kontrakId?: string; bata
     return () => {
       batal = true
     }
-  }, [kontrakId, batas, kunci, nomorPerubahan])
+  }, [kontrakId, batas, kunci, nomorPerubahan, cobaKe])
 
   const muatLagi = useCallback(async () => {
     if (keadaan?.kunci !== kunci || !keadaan.berikutnya) return
@@ -84,5 +87,11 @@ export function useRiwayat({ kontrakId, batas = 20 }: { kontrakId?: string; bata
     }
   }, [kontrakId, batas, kunci, keadaan])
 
-  return { ...riwayatTerlihat(keadaan, kunci), muatLagi }
+  const muatUlang = useCallback(() => {
+    // Belum ada riwayat yang tampil: kembali ke "Memuat…" selagi mencoba. Sudah ada: daftar tetap, galat dihapus.
+    setKeadaan((lama) => (lama?.kunci === kunci && lama.daftar.length > 0 ? { ...lama, galat: '' } : null))
+    setCobaKe((n) => n + 1)
+  }, [kunci])
+
+  return { ...riwayatTerlihat(keadaan, kunci), muatLagi, muatUlang }
 }

@@ -119,7 +119,7 @@ Indeks: `tanggal_berakhir` (pengingat). [TERBUKA] Termin pembayaran **tidak** di
 | nama | varchar | nama file asli |
 | jenis | `PKS utama` / `Adendum` / `BAST` / `Lainnya` | |
 | ukuran | bigint | byte |
-| tipe_isi | varchar | content-type dari unggahan |
+| tipe_isi | varchar | content-type dari unggahan. Dikirim ke website sebagai `tipeIsi` supaya pratinjau diputuskan dengan aturan yang sama dengan server (26 Nov 2026). |
 | tanggal | date | tanggal unggah |
 | kunci_berkas | varchar unik | `kontrak/{kontrakId}/{uuid}`; nama asli tidak dipakai di kunci. (Dulu `kunci_r2`; sampai fase 4 file ada di disk server.) |
 | versi | jsonb null | isi `VersiKontrak` saat dokumen ini berlaku (lihat bagian 5) |

@@ -37,6 +37,8 @@ export type Dokumen = {
   ukuran: number
   /** Tanggal unggah, format YYYY-MM-DD. */
   tanggal: string
+  /** Tipe isi file dari server (misalnya application/pdf). Menentukan apakah file bisa dipratinjau. */
+  tipeIsi: string
   /**
    * Alamat file untuk pratinjau dan unduh. Di purwarupa: alamat sementara browser (URL.createObjectURL)
    * untuk file yang diunggah di sesi ini; dokumen contoh tidak punya file. Nanti: tautan bertanda tangan Cloudflare R2.
