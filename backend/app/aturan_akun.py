@@ -5,6 +5,7 @@ baik ditolak di browser maupun di server.
 """
 import re
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.galat import GalatApi
@@ -45,3 +46,22 @@ def cari_akun(db: Session, id: int) -> Akun:
     if akun is None:
         raise GalatApi(404, "TIDAK_DITEMUKAN", "Akun tidak ditemukan. Mungkin sudah dihapus admin lain.")
     return akun
+
+
+def tolak_akun_sendiri(oleh: Akun, target: Akun) -> None:
+    """Admin tidak bisa menonaktifkan, menghapus, atau mereset sandi akunnya sendiri dari menu Admin."""
+    if oleh.id == target.id:
+        raise GalatApi(409, "AKUN_SENDIRI", "Akun Anda sendiri tidak bisa diubah dari menu ini. Pakai halaman Profil.")
+
+
+def pastikan_admin_tersisa(db: Session, target: Akun) -> None:
+    """Sebelum menonaktifkan admin: harus tetap ada admin aktif selain `target`.
+
+    Baris admin aktif dikunci dulu (FOR UPDATE), jadi dua admin yang saling menonaktifkan pada saat bersamaan
+    diproses bergantian, dan yang kedua melihat hasil yang pertama.
+    """
+    aktif = db.scalars(
+        select(Akun).where(Akun.peran == "admin", Akun.aktif.is_(True)).order_by(Akun.id).with_for_update()
+    ).all()
+    if not any(a.id != target.id for a in aktif):
+        raise GalatApi(409, "ADMIN_TERAKHIR", "Harus ada minimal satu admin aktif. Buat atau aktifkan admin lain dulu.")

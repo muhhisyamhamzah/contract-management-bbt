@@ -86,6 +86,13 @@ class SandiSementara(SkemaDasar):
     sandi_sementara: str
 
 
+class IsianNonaktif(SkemaDasar):
+    """Alasan wajib dari ALASAN_NONAKTIF (dicek di router); keterangan boleh kosong."""
+
+    alasan: str = Field(max_length=200)
+    keterangan: str = Field(default="", max_length=1000)
+
+
 # --- Kontrak dan dokumen (fase 3A) ---
 
 

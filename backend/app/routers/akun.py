@@ -3,18 +3,28 @@
 Setiap perubahan dicatat di riwayat dengan aksi "akun" (hanya terlihat admin). Kata sandi sementara hanya ada di
 jawaban tambah akun dan reset sandi; tidak pernah di riwayat, log, atau daftar akun.
 """
-from fastapi import APIRouter, Depends
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.aturan_akun import ALASAN_NONAKTIF, cek_email_notifikasi, email_sah
+from app.aturan_akun import (
+    ALASAN_NONAKTIF,
+    cari_akun,
+    cek_email_notifikasi,
+    email_sah,
+    pastikan_admin_tersisa,
+    tolak_akun_sendiri,
+)
+from app.config import ZONA
 from app.database import ambil_db
 from app.deps import wajib_admin
 from app.galat import GalatApi
 from app.models import Akun
 from app.riwayat import catat_riwayat
-from app.schemas import AkunKeluar, HasilAkunBaru, IsianAkunBaru
+from app.schemas import AkunKeluar, HasilAkunBaru, IsianAkunBaru, IsianNonaktif, SandiSementara
 from app.security import acak_sandi, buat_sandi_sementara
 from app.tampil import ke_akun
 from app.unggahan import galat_isian
@@ -86,3 +96,72 @@ def tambah(isi: IsianAkunBaru, db: Session = Depends(ambil_db), oleh: Akun = Dep
         raise
     db.refresh(akun)
     return HasilAkunBaru(akun=ke_akun(akun), sandi_sementara=sandi)
+
+
+@router.post("/{id}/reset-sandi", response_model=SandiSementara)
+def reset_sandi(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
+    """Kata sandi sementara baru. Token lama pemilik akun langsung tidak berlaku (sidik sandi berubah)."""
+    akun = cari_akun(db, id)
+    tolak_akun_sendiri(oleh, akun)
+    sandi = buat_sandi_sementara()
+    akun.password_hash = acak_sandi(sandi)
+    catat_riwayat(db, oleh, "akun", f"Mereset kata sandi {akun.nama}")
+    db.commit()
+    return SandiSementara(sandi_sementara=sandi)
+
+
+@router.post("/{id}/nonaktifkan", response_model=AkunKeluar, response_model_exclude_none=True)
+def nonaktifkan(id: int, isi: IsianNonaktif, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
+    akun = cari_akun(db, id)
+    tolak_akun_sendiri(oleh, akun)
+    if isi.alasan not in ALASAN_NONAKTIF:
+        raise galat_isian({"alasan": "Pilih alasan dari daftar."})
+    if not akun.aktif:
+        raise GalatApi(409, "SUDAH_NONAKTIF", "Akun ini sudah nonaktif.")
+    if akun.peran == "admin":
+        pastikan_admin_tersisa(db, akun)
+    keterangan = isi.keterangan.strip()
+    akun.aktif = False
+    akun.nonaktif_alasan = isi.alasan
+    akun.nonaktif_keterangan = keterangan or None
+    akun.nonaktif_waktu = datetime.now(ZONA)
+    akun.nonaktif_oleh = oleh.nama
+    tambahan = f" ({keterangan})" if keterangan else ""
+    catat_riwayat(db, oleh, "akun", f"Menonaktifkan akun {akun.nama}. Alasan: {isi.alasan}{tambahan}")
+    db.commit()
+    db.refresh(akun)
+    return ke_akun(akun)
+
+
+@router.post("/{id}/aktifkan", response_model=AkunKeluar, response_model_exclude_none=True)
+def aktifkan(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
+    akun = cari_akun(db, id)
+    if akun.aktif:
+        raise GalatApi(409, "SUDAH_AKTIF", "Akun ini sudah aktif.")
+    akun.aktif = True
+    # Catatan nonaktif dikosongkan; jejaknya tetap ada di riwayat.
+    akun.nonaktif_alasan = akun.nonaktif_keterangan = akun.nonaktif_oleh = None
+    akun.nonaktif_waktu = None
+    catat_riwayat(db, oleh, "akun", f"Mengaktifkan akun {akun.nama}")
+    db.commit()
+    db.refresh(akun)
+    return ke_akun(akun)
+
+
+@router.delete("/{id}", status_code=204)
+def hapus(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
+    """Hapus permanen, hanya akun nonaktif. Sudah tidak ada: tetap 204, supaya aman diulang.
+
+    Riwayat lama milik akun ini tetap ada: nama disimpan sebagai teks, oleh_id menjadi NULL (ON DELETE SET NULL).
+    """
+    akun = db.get(Akun, id, with_for_update=True)
+    if akun is None:
+        return Response(status_code=204)
+    tolak_akun_sendiri(oleh, akun)
+    if akun.aktif:
+        raise GalatApi(409, "AKUN_MASIH_AKTIF", "Nonaktifkan akun ini dulu sebelum menghapusnya.")
+    alasan = f" Alasan nonaktif: {akun.nonaktif_alasan}." if akun.nonaktif_alasan else ""
+    catat_riwayat(db, oleh, "akun", f"Menghapus akun {akun.nama} ({akun.email}).{alasan}")
+    db.delete(akun)
+    db.commit()
+    return Response(status_code=204)
