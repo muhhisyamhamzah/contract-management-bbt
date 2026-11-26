@@ -7,7 +7,7 @@
 // nama/penyedia/nomor PKS tidak diulang karena sudah ada di judul.
 // - kanan: dropdown dokumen bernomor (PKS awal, adendum, ...), tombol unggah, lalu pratinjau file
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BadgeStatus from '../components/BadgeStatus'
 import DaftarDokumen from '../components/DaftarDokumen'
@@ -22,7 +22,7 @@ import DialogUnduhExcel from '../components/DialogUnduhExcel'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import { pesanGalat, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
-import { buatKunci } from '../lib/kontrakApi'
+import { buatKunci, perluMuatUlang, tandaBerkas } from '../lib/kontrakApi'
 import { useRiwayat } from '../lib/riwayat'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat } from '../lib/format'
@@ -62,7 +62,11 @@ function DetailKontrak() {
   const [memproses, setMemproses] = useState<'hapus' | 'selesai' | 'buka' | null>(null)
   const [mengunggah, setMengunggah] = useState(false)
   // Riwayat kontrak ini dari server (dipanggil sebelum pemeriksaan "tidak ditemukan", aturan hooks React).
-  const { daftar: riwayatKontrak } = useRiwayat({ kontrakId: id, batas: 100 })
+  const riwayatServer = useRiwayat({ kontrakId: id, batas: 100 })
+  const riwayatKontrak = riwayatServer.daftar
+  // Idempotency-Key per file yang diunggah: memilih ulang file yang sama setelah sinyal putus memakai kunci yang sama,
+  // jadi server tidak membuat dokumen ganda.
+  const kunciUnggah = useRef(new Map<string, string>())
 
   const kontrak = semua.find((k) => k.id === id)
   useJudulHalaman(kontrak ? kontrak.nama : 'Kontrak tidak ditemukan')
@@ -185,7 +189,13 @@ function DetailKontrak() {
       await kerja()
       berhasil()
     } catch (e) {
-      if (!sesiBerganti(e)) tampilkanToast(pesanGalat(e))
+      if (sesiBerganti(e)) return
+      // Data di layar basi (misalnya orang lain sudah menandai selesai): tutup dialog, layar sudah dimuat ulang.
+      if (perluMuatUlang(e)) {
+        setKonfirmasiSelesai(false)
+        setKonfirmasiBuka(false)
+      }
+      tampilkanToast(pesanGalat(e))
     } finally {
       setMemproses(null)
     }
@@ -411,7 +421,20 @@ function DetailKontrak() {
             )}
           </KartuBagian>
 
-          {riwayatKontrak.length > 0 &&
+          {!riwayatServer.dimuat ? (
+            <KartuBagian id="riwayat" judul="Riwayat">
+              {riwayatServer.galat ? (
+                <p role="alert" className="m-0 py-4 text-center text-hapus-teks">
+                  Riwayat belum bisa dimuat. {riwayatServer.galat}
+                </p>
+              ) : (
+                <p role="status" className="m-0 py-4 text-center text-teks-lembut">
+                  Memuat riwayat…
+                </p>
+              )}
+            </KartuBagian>
+          ) : (
+            riwayatKontrak.length > 0 &&
             (banding ? (
               <KartuBagian id="riwayat" judul="Riwayat" keterangan={`Sampai ${labelVersi} dan sesudahnya`}>
                 <div className="flex flex-col gap-6">
@@ -433,7 +456,8 @@ function DetailKontrak() {
               <KartuBagian id="riwayat" judul="Riwayat">
                 <RiwayatKontrak daftar={riwayatKontrak} pesanKosong="Belum ada perubahan sejak kontrak dicatat." />
               </KartuBagian>
-            ))}
+            ))
+          )}
         </div>
 
         {/* Kolom kanan: pilihan dokumen, unggah, dan pratinjau */}
@@ -447,8 +471,12 @@ function DetailKontrak() {
                 mengunggah={mengunggah}
                 onUnggah={async (file, jenis) => {
                   setMengunggah(true)
+                  const tanda = tandaBerkas(file, jenis)
+                  const kunci = kunciUnggah.current.get(tanda) ?? buatKunci()
+                  kunciUnggah.current.set(tanda, kunci)
                   try {
-                    const dokumen = await tambahDokumen(kontrak.id, file, jenis, buatKunci())
+                    const dokumen = await tambahDokumen(kontrak.id, file, jenis, kunci)
+                    kunciUnggah.current.delete(tanda)
                     setDokumenDilihat(dokumen.id)
                     tampilkanToast(`${dokumen.nama} terunggah.`)
                   } catch (e) {

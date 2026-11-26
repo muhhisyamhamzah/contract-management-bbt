@@ -32,6 +32,8 @@ import {
   formDataDokumen,
   formDataKontrak,
   gantiDiDaftar,
+  perluMuatUlang,
+  unggahLaluSegarkan,
   type IsianAdendumApi,
   type IsianKontrakApi,
   type UbahanKontrak,
@@ -145,10 +147,10 @@ function PenyediaData({ children }: Props) {
     return baru
   }, [])
 
-  /** Data di layar basi (diubah orang lain) atau kontrak sudah dihapus: muat ulang daftar, lalu lempar galatnya. */
+  /** Data di layar basi (diubah, dihapus, atau sudah/belum selesai oleh orang lain): muat ulang daftar, lalu lempar. */
   const tanganiGalat = useCallback(
     async (e: unknown): Promise<never> => {
-      if (e instanceof GalatApi && (e.kode === 'DATA_SUDAH_BERUBAH' || e.status === 404)) await muatUlangKontrak()
+      if (perluMuatUlang(e)) await muatUlangKontrak()
       throw e
     },
     [muatUlangKontrak],
@@ -217,18 +219,25 @@ function PenyediaData({ children }: Props) {
   const tambahDokumen = useCallback(
     async (kontrakId: string, file: File, jenis: JenisDokumen, kunci: string) => {
       try {
-        const dokumen = await api<Dokumen>(`/api/kontrak/${kontrakId}/dokumen`, 'POST', formDataDokumen(file, jenis), {
-          kunci,
-          batasMs: BATAS_TUNGGU_UNGGAH_MS,
-        })
-        // Revisi kontrak ikut naik dan dokumen bisa memberi versi baru: ambil kontrak terbaru.
-        terima(await api<Kontrak>(`/api/kontrak/${kontrakId}`))
-        return dokumen
+        // Revisi kontrak ikut naik dan dokumen bisa memberi versi baru: ambil kontrak terbaru. Kalau hanya
+        // penyegaran itu yang gagal, unggahan tetap berhasil (daftar dimuat ulang nanti), supaya tidak diunggah dua kali.
+        return await unggahLaluSegarkan(
+          () =>
+            api<Dokumen>(`/api/kontrak/${kontrakId}/dokumen`, 'POST', formDataDokumen(file, jenis), {
+              kunci,
+              batasMs: BATAS_TUNGGU_UNGGAH_MS,
+            }),
+          async () => terima(await api<Kontrak>(`/api/kontrak/${kontrakId}`)),
+          () => {
+            setNomorPerubahan((n) => n + 1)
+            void muatUlangKontrak()
+          },
+        )
       } catch (e) {
         return tanganiGalat(e)
       }
     },
-    [terima, tanganiGalat],
+    [terima, tanganiGalat, muatUlangKontrak],
   )
 
   const catatAdendum = useCallback(

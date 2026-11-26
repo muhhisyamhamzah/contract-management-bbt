@@ -135,3 +135,38 @@ export function dariKontrak(kontrak: Kontrak): DataFormKontrak {
   }
 }
 
+
+/** Kolom form yang dibandingkan saat menggabungkan ubahan dengan data terbaru (selain ketentuan dan file). */
+const KOLOM_GABUNG = ['nama', 'penyedia', 'nomorPks', 'tanggalPks', 'tanggalMulai', 'tanggalBerakhir', 'nilai', 'perpanjangan'] as const
+
+export type KolomGabung = (typeof KOLOM_GABUNG)[number] | 'ketentuan'
+
+/**
+ * Setelah kontrak diubah orang lain (409 DATA_SUDAH_BERUBAH): isian pengguna dipindah ke atas data terbaru.
+ * Kolom yang TIDAK diubah pengguna (sama dengan `dasar`, data saat form dibuka) mengikuti `terbaru`; kolom yang
+ * diubah pengguna dipertahankan. `bentrok` = kolom yang diubah keduanya dengan isi berbeda (ubahan pengguna menang,
+ * tapi perlu diperiksa). File PKS baru yang sudah dipilih tetap ada.
+ */
+export function gabungUbahan(
+  dasar: Kontrak,
+  data: DataFormKontrak,
+  terbaru: Kontrak,
+): { data: DataFormKontrak; bentrok: KolomGabung[] } {
+  const awal = dariKontrak(dasar)
+  const baru = dariKontrak(terbaru)
+  const hasil: DataFormKontrak = { ...baru, filePks: data.filePks, ketentuan: { ...baru.ketentuan } }
+  const bentrok: KolomGabung[] = []
+  for (const k of KOLOM_GABUNG) {
+    if (data[k] === awal[k]) continue
+    Object.assign(hasil, { [k]: data[k] })
+    if (baru[k] !== awal[k] && baru[k] !== data[k]) bentrok.push(k)
+  }
+  let ketentuanBentrok = false
+  for (const k of Object.keys(awal.ketentuan) as (keyof KetentuanKontrak)[]) {
+    if (data.ketentuan[k] === awal.ketentuan[k]) continue
+    hasil.ketentuan[k] = data.ketentuan[k]
+    if (baru.ketentuan[k] !== awal.ketentuan[k] && baru.ketentuan[k] !== data.ketentuan[k]) ketentuanBentrok = true
+  }
+  if (ketentuanBentrok) bentrok.push('ketentuan')
+  return { data: hasil, bentrok }
+}

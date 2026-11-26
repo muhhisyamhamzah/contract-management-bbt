@@ -2,6 +2,7 @@
 // FormData unggahan, kunci Idempotency, dan penggabungan daftar. Tanpa panggilan jaringan, supaya mudah diuji.
 
 import type { CatatanRiwayat, JenisDokumen, KetentuanKontrak, Kontrak, Perpanjangan } from '../types/kontrak'
+import { GalatApi } from './api'
 import type { DataFormKontrak } from './formKontrak'
 
 /** Isian kontrak untuk API (camelCase, sama dengan IsianKontrakBaru di backend). */
@@ -92,4 +93,38 @@ export function gantiDiDaftar(daftar: Kontrak[], baru: Kontrak): Kontrak[] {
 export function gabungRiwayat(lama: CatatanRiwayat[], tambahan: CatatanRiwayat[]): CatatanRiwayat[] {
   const unik = new Map([...lama, ...tambahan].map((r) => [r.id, r]))
   return [...unik.values()].sort((a, b) => Number(b.id) - Number(a.id))
+}
+
+/**
+ * Galat yang berarti data di layar sudah basi, jadi daftar kontrak perlu dimuat ulang: diubah orang lain, sudah
+ * dihapus, atau sudah/belum ditandai selesai oleh orang lain.
+ */
+export function perluMuatUlang(e: unknown): boolean {
+  return (
+    e instanceof GalatApi &&
+    (e.status === 404 || ['DATA_SUDAH_BERUBAH', 'SUDAH_SELESAI', 'BELUM_SELESAI'].includes(e.kode))
+  )
+}
+
+/** Tanda satu file + jenis, supaya mengunggah ulang file yang sama memakai Idempotency-Key yang sama. */
+export function tandaBerkas(file: File, jenis: JenisDokumen): string {
+  return [file.name, file.size, file.lastModified, jenis].join('|')
+}
+
+/**
+ * Unggah dulu, lalu segarkan data kontrak. Kalau hanya penyegaran yang gagal, unggahan tetap dianggap berhasil
+ * (`gagalSegar` dipanggil supaya data dimuat ulang nanti), supaya pengguna tidak mengunggah dua kali.
+ */
+export async function unggahLaluSegarkan<T>(
+  unggah: () => Promise<T>,
+  segarkan: () => Promise<unknown>,
+  gagalSegar: () => void,
+): Promise<T> {
+  const hasil = await unggah()
+  try {
+    await segarkan()
+  } catch {
+    gagalSegar()
+  }
+  return hasil
 }

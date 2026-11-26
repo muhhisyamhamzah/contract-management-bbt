@@ -10,8 +10,13 @@ import {
   gabungRiwayat,
   gantiDiDaftar,
   isianBaru,
+  perluMuatUlang,
+  tandaBerkas,
   ubahanKontrak,
+  unggahLaluSegarkan,
 } from './kontrakApi'
+import { GalatApi } from './api'
+import { vi } from 'vitest'
 
 const LAMA: Kontrak = {
   id: '5',
@@ -118,4 +123,43 @@ it('gantiDiDaftar mengganti sesuai id atau menambah di depan', () => {
 it('gabungRiwayat tanpa ganda dan urut id menurun sebagai angka', () => {
   const r = (id: string): CatatanRiwayat => ({ id, waktu: '2026-11-26T09:00:00+07:00', oleh: 'Wahyu Contoh', aksi: 'ubah', rincian: id })
   expect(gabungRiwayat([r('10'), r('9')], [r('9'), r('8')]).map((x) => x.id)).toEqual(['10', '9', '8'])
+})
+
+describe('perbaikan tinjauan 3B', () => {
+  it('perluMuatUlang untuk data basi, 404, sudah selesai, dan belum selesai', () => {
+    for (const kode of ['DATA_SUDAH_BERUBAH', 'SUDAH_SELESAI', 'BELUM_SELESAI']) {
+      expect(perluMuatUlang(new GalatApi(409, { detail: 'x', kode }))).toBe(true)
+    }
+    expect(perluMuatUlang(new GalatApi(404, { detail: 'x', kode: 'TIDAK_DITEMUKAN' }))).toBe(true)
+    expect(perluMuatUlang(new GalatApi(422, { detail: 'x', kode: 'ISIAN_TIDAK_SAH' }))).toBe(false)
+    expect(perluMuatUlang(new Error('x'))).toBe(false)
+  })
+
+  it('tandaBerkas sama untuk file dan jenis yang sama, beda kalau jenis berbeda', () => {
+    const f = new File(['isi'], 'BAST.pdf', { lastModified: 1000 })
+    const g = new File(['isi'], 'BAST.pdf', { lastModified: 1000 })
+    expect(tandaBerkas(f, 'BAST')).toBe(tandaBerkas(g, 'BAST'))
+    expect(tandaBerkas(f, 'BAST')).not.toBe(tandaBerkas(f, 'Lainnya'))
+  })
+
+  it('unggahLaluSegarkan tetap berhasil walau penyegaran kontrak gagal', async () => {
+    const gagalSegar = vi.fn()
+    const hasil = await unggahLaluSegarkan(
+      async () => 'dokumen-baru',
+      async () => {
+        throw new GalatApi(0, null)
+      },
+      gagalSegar,
+    )
+    expect(hasil).toBe('dokumen-baru')
+    expect(gagalSegar).toHaveBeenCalledTimes(1)
+  })
+
+  it('unggahLaluSegarkan melempar galat unggah', async () => {
+    await expect(
+      unggahLaluSegarkan(async () => {
+        throw new GalatApi(413, { detail: 'besar', kode: 'BERKAS_TERLALU_BESAR' })
+      }, async () => undefined, vi.fn()),
+    ).rejects.toBeInstanceOf(GalatApi)
+  })
 })

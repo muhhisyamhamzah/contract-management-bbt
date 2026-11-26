@@ -64,6 +64,9 @@ function CatatAdendum() {
   const [galatServer, setGalatServer] = useState<Partial<Record<KolomAdendum, string>>>({})
   // Kontrak sudah diubah orang lain sejak halaman ini dibuka (409 DATA_SUDAH_BERUBAH).
   const [dataBasi, setDataBasi] = useState(false)
+  // Data kontrak saat halaman dibuka: revisi yang dikirim dan dasar untuk tahu apakah nilai diubah pengguna.
+  // Sengaja tidak mengikuti daftar yang dimuat ulang, supaya simpan ulang setelah 409 tidak menimpa ubahan orang lain.
+  const [dasar, setDasar] = useState(kontrak)
   // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
   const kunciRef = useRef<string | null>(null)
 
@@ -136,13 +139,18 @@ function CatatAdendum() {
       })
       return
     }
+    // Kontrak sudah berubah sejak halaman dibuka: muat data terbaru dulu sebelum menyimpan lagi.
+    if (dataBasi) {
+      document.getElementById('peringatan-data-basi')?.focus()
+      return
+    }
     setKonfirmasi(true)
   }
 
   async function simpan() {
     if (!kontrak || !isian.file?.berkas || menyimpan) return
     const isi = {
-      revisi: kontrak.revisi,
+      revisi: (dasar ?? kontrak).revisi,
       tanggalAdendum: isian.tanggalAdendum,
       tanggalBerakhir: isian.tanggalBerakhir,
       nilai: Number(isian.nilai),
@@ -178,9 +186,13 @@ function CatatAdendum() {
     navigate(`/kontrak/${kontrak.id}`, { replace: true })
   }
 
-  /** Setelah kontrak diubah orang lain: pakai data terbaru (akhir kontrak dan nilai) sebagai dasar pemeriksaan. */
+  /** Setelah kontrak diubah: data terbaru jadi dasar. Nilai yang diketik pengguna tetap; kalau belum diubah, ikut terbaru. */
   function muatDataTerbaru() {
-    if (kontrak) setIsian((lama) => ({ ...lama, nilai: String(kontrak.nilai) }))
+    if (kontrak) {
+      const nilaiDiubah = dasar !== undefined && isian.nilai !== String(dasar.nilai)
+      if (!nilaiDiubah) setIsian((lama) => ({ ...lama, nilai: String(kontrak.nilai) }))
+      setDasar(kontrak)
+    }
     setGalatServer({})
     setDataBasi(false)
     kunciRef.current = null
@@ -239,11 +251,17 @@ function CatatAdendum() {
       <main id="konten" className={`${KELAS_WADAH} pb-4`}>
         <form noValidate onSubmit={kirim} className={`${KELAS_KOTAK} p-5 md:p-10`}>
           {dataBasi && (
-            <div role="alert" className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center">
+            <div
+              id="peringatan-data-basi"
+              tabIndex={-1}
+              role="alert"
+              className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center"
+            >
               <Ikon nama="peringatan" ukuran={20} className="flex-none" />
               <span className="flex-1 text-[14px]">
-                <strong>Kontrak ini baru saja diubah orang lain.</strong> Adendum belum tersimpan. Muat data terbaru,
-                periksa lagi isiannya, lalu simpan.
+                <strong>Kontrak ini sudah berubah sejak halaman ini dibuka</strong> (oleh orang lain, atau oleh simpanan Anda
+                yang jawabannya belum sampai). Adendum belum tersimpan. Muat data terbaru, periksa akhir kontrak dan nilai,
+                lalu simpan.
               </span>
               <button type="button" onClick={muatDataTerbaru} className={`${KELAS_TOMBOL_KEDUA} flex-none`}>
                 Muat data terbaru

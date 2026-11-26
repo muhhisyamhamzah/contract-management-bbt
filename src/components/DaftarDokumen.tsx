@@ -3,11 +3,12 @@
 // Memilih dokumen menampilkannya di pratinjau. PKS lama tidak pernah dihapus, jadi riwayatnya tetap ada.
 // Semua jenis file boleh diunggah. File dikirim ke server (fase 3B); jenisnya masih ditebak dari nama file.
 
-import { useId, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import { urutkanDokumen } from '../lib/daftarKontrak'
 import { formatTanggalSingkat } from '../lib/format'
 import { KELAS_ISIAN, KELAS_TAUTAN_AKSI } from '../lib/tataLetak'
 import type { Dokumen, JenisDokumen } from '../types/kontrak'
+import DialogKonfirmasi from './DialogKonfirmasi'
 import Ikon from './Ikon'
 
 type Props = {
@@ -28,7 +29,7 @@ function sebutan(dokumen: Dokumen, sudahAdaPks: boolean): string {
   return dokumen.jenis
 }
 
-/** Menebak jenis dokumen dari nama file. Nanti diganti pilihan jenis saat backend ada. */
+/** Menebak jenis dokumen dari nama file, sebagai pilihan awal di dialog unggah (pengguna tetap memastikan). */
 function tebakJenis(nama: string): JenisDokumen {
   const kecil = nama.toLowerCase()
   if (kecil.includes('adendum') || kecil.includes('addendum')) return 'Adendum'
@@ -36,15 +37,29 @@ function tebakJenis(nama: string): JenisDokumen {
   return 'Lainnya'
 }
 
+const JENIS: JenisDokumen[] = ['BAST', 'Lainnya', 'Adendum', 'PKS utama']
+
 function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Props) {
   const urut = urutkanDokumen(daftar)
   const masukanFile = useRef<HTMLInputElement>(null)
   const id = useId()
 
+  // File yang dipilih menunggu konfirmasi jenisnya. PKS dan adendum menjadi versi baru yang tidak bisa dihapus,
+  // jadi jenis tidak boleh hanya ditebak dari nama file.
+  const [menunggu, setMenunggu] = useState<{ file: File; jenis: JenisDokumen } | null>(null)
+
   function pilihFile(file: File | undefined) {
     if (!file) return
-    void onUnggah(file, tebakJenis(file.name))
+    setMenunggu({ file, jenis: tebakJenis(file.name) })
   }
+
+  async function unggah() {
+    if (!menunggu) return
+    await onUnggah(menunggu.file, menunggu.jenis)
+    setMenunggu(null)
+  }
+
+  const berversi = menunggu?.jenis === 'PKS utama' || menunggu?.jenis === 'Adendum'
 
   return (
     <div className="flex flex-col gap-3">
@@ -94,6 +109,40 @@ function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Pr
           <Ikon nama="unggah" ukuran={16} tebal={2.5} /> {mengunggah ? 'Mengunggah…' : 'Unggah file tambahan (adendum, BAST)'}
         </button>
       </div>
+
+      <DialogKonfirmasi
+        terbuka={menunggu !== null}
+        judul="Unggah dokumen?"
+        pesan={menunggu ? `${menunggu.file.name} akan ditambahkan ke daftar dokumen kontrak ini.` : undefined}
+        labelKonfirmasi="Unggah"
+        memproses={mengunggah}
+        labelMemproses="Mengunggah…"
+        onKonfirmasi={() => void unggah()}
+        onBatal={() => setMenunggu(null)}
+      >
+        <label htmlFor={`${id}-jenis`} className="text-[13px] font-semibold text-judul">
+          Jenis dokumen
+        </label>
+        <select
+          id={`${id}-jenis`}
+          value={menunggu?.jenis ?? 'Lainnya'}
+          onChange={(e) => setMenunggu((lama) => (lama ? { ...lama, jenis: e.target.value as JenisDokumen } : lama))}
+          aria-describedby={berversi ? `${id}-jenis-petunjuk` : undefined}
+          className={`${KELAS_ISIAN} mt-1.5 h-12`}
+        >
+          {JENIS.map((j) => (
+            <option key={j} value={j}>
+              {j}
+            </option>
+          ))}
+        </select>
+        {berversi && (
+          <span id={`${id}-jenis-petunjuk`} className="mt-1.5 block text-[12px] text-teks-lembut">
+            PKS dan adendum menjadi versi data kontrak yang baru dan tidak bisa dihapus. Adendum yang memperpanjang kontrak
+            dicatat lewat tombol Catat adendum.
+          </span>
+        )}
+      </DialogKonfirmasi>
     </div>
   )
 }

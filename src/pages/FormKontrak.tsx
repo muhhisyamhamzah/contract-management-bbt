@@ -28,6 +28,7 @@ import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat } from
 import {
   DATA_AWAL,
   dariKontrak,
+  gabungUbahan,
   denganTitikRibuan,
   hanyaAngka,
   periksaForm,
@@ -35,11 +36,25 @@ import {
   type DataFormKontrak,
   type GalatForm,
   type KolomForm,
+  type KolomGabung,
 } from '../lib/formKontrak'
 import { useKembali } from '../lib/navigasi'
 import { jadwalPengingat, LABEL_KETENTUAN, STATUS_PERPANJANGAN } from '../lib/status'
 import { KELAS_ISIAN, KELAS_KOTAK, KELAS_TOMBOL_KEDUA, KELAS_TOMBOL_UTAMA, KELAS_WADAH } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
+
+/** Nama kolom untuk pesan "juga diubah orang lain". */
+const LABEL_GABUNG: Record<KolomGabung, string> = {
+  nama: 'Nama kontrak',
+  penyedia: 'Penyedia',
+  nomorPks: 'Nomor PKS',
+  tanggalPks: 'Tanggal PKS',
+  tanggalMulai: 'Awal kontrak',
+  tanggalBerakhir: 'Akhir kontrak',
+  nilai: 'Nilai kontrak',
+  perpanjangan: 'Status adendum',
+  ketentuan: 'Ketentuan kontrak',
+}
 
 function FormKontrak() {
   const { id } = useParams()
@@ -61,6 +76,11 @@ function FormKontrak() {
   const [galatServer, setGalatServer] = useState<GalatForm>({})
   // Kontrak sudah diubah orang lain sejak form ini dibuka (409 DATA_SUDAH_BERUBAH).
   const [dataBasi, setDataBasi] = useState(false)
+  // Data kontrak saat form dibuka: dasar untuk menghitung apa yang diubah pengguna dan revisi yang dikirim.
+  // Sengaja TIDAK mengikuti daftar yang dimuat ulang, supaya simpan ulang setelah 409 tidak menimpa ubahan orang lain.
+  const [dasar, setDasar] = useState(lama)
+  // Kolom yang diubah pengguna dan juga diubah orang lain (setelah "Muat data terbaru").
+  const [kolomBentrok, setKolomBentrok] = useState<KolomGabung[]>([])
   // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
   const kunciRef = useRef<string | null>(null)
 
@@ -115,6 +135,11 @@ function FormKontrak() {
       })
       return
     }
+    // Kontrak sudah diubah orang lain: muat data terbaru dulu sebelum menyimpan lagi.
+    if (dataBasi) {
+      document.getElementById('peringatan-data-basi')?.focus()
+      return
+    }
     kunciRef.current ??= buatKunci()
     setKonfirmasi(true)
   }
@@ -138,9 +163,9 @@ function FormKontrak() {
         kunciRef.current ??= buatKunci()
         idKontrak = (await tambahKontrak(isianBaru(data), data.filePks.berkas, kunciRef.current)).id
       } else if (data.filePks?.berkas) {
-        await gantiPks(lama.id, ubahanKontrak(lama, data), data.filePks.berkas)
+        await gantiPks(lama.id, ubahanKontrak(dasar ?? lama, data), data.filePks.berkas)
       } else {
-        const ubahan = ubahanKontrak(lama, data)
+        const ubahan = ubahanKontrak(dasar ?? lama, data)
         // Tidak ada yang berubah: tidak perlu memanggil server.
         if (adaUbahan(ubahan)) await ubahKontrak(lama.id, ubahan)
       }
@@ -173,10 +198,15 @@ function FormKontrak() {
     navigate(`/kontrak/${idKontrak}`, { replace: true })
   }
 
-  /** Mengisi form dengan data terbaru dari server setelah kontrak diubah orang lain. */
+  /** Setelah kontrak diubah orang lain: isian pengguna dipindah ke atas data terbaru (ubahan pengguna tetap ada). */
   function muatDataTerbaru() {
     const terbaru = id ? semua.find((k) => k.id === id) : undefined
-    if (terbaru) setData(dariKontrak(terbaru))
+    if (terbaru && dasar) {
+      const hasil = gabungUbahan(dasar, data, terbaru)
+      setData(hasil.data)
+      setKolomBentrok(hasil.bentrok)
+      setDasar(terbaru)
+    }
     setGalatServer({})
     setDataBasi(false)
     kunciRef.current = null
@@ -206,15 +236,30 @@ function FormKontrak() {
     <>
         <form noValidate onSubmit={kirim} className={`${KELAS_KOTAK} p-5 md:p-10`}>
           {dataBasi && (
-            <div role="alert" className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center">
+            <div
+              id="peringatan-data-basi"
+              tabIndex={-1}
+              role="alert"
+              className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center"
+            >
               <Ikon nama="peringatan" ukuran={20} className="flex-none" />
               <span className="flex-1 text-[14px]">
-                <strong>Kontrak ini baru saja diubah orang lain.</strong> Isian Anda belum tersimpan. Muat data terbaru,
-                lalu ulangi perubahan.
+                <strong>Kontrak ini sudah berubah sejak form ini dibuka</strong> (oleh orang lain, atau oleh simpanan Anda
+                yang jawabannya belum sampai). Isian Anda belum tersimpan. Muat data terbaru: isian yang Anda ubah tetap
+                ada, kolom lain mengikuti data terbaru.
               </span>
               <button type="button" onClick={muatDataTerbaru} className={`${KELAS_TOMBOL_KEDUA} flex-none`}>
                 Muat data terbaru
               </button>
+            </div>
+          )}
+          {kolomBentrok.length > 0 && (
+            <div role="status" className="mb-7 flex gap-3 rounded-2xl bg-lembut px-4 py-3.5 text-aksi-tua">
+              <Ikon nama="peringatan" ukuran={20} className="flex-none" />
+              <span className="text-[14px]">
+                <strong>Periksa lagi sebelum menyimpan:</strong> {kolomBentrok.map((k) => LABEL_GABUNG[k]).join(', ')} juga
+                diubah orang lain. Isian Anda yang dipakai.
+              </span>
             </div>
           )}
           {jumlahGalat > 0 && (

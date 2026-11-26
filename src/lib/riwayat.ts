@@ -28,42 +28,61 @@ function alamat(kontrakId: string | undefined, batas: number, sebelum?: string):
   return `/api/riwayat?${q}`
 }
 
+/** Riwayat yang tersimpan beserta saringan (kunci) yang menghasilkannya. */
+export type KeadaanRiwayat = { kunci: string; daftar: CatatanRiwayat[]; berikutnya: string | null; galat: string }
+
+/**
+ * Yang boleh tampil untuk saringan sekarang. Riwayat milik saringan lain (misalnya kontrak sebelumnya saat
+ * berpindah Detail) tidak pernah ditampilkan: dianggap belum dimuat.
+ */
+export function riwayatTerlihat(
+  keadaan: KeadaanRiwayat | null,
+  kunci: string,
+): { daftar: CatatanRiwayat[]; dimuat: boolean; galat: string; adaLagi: boolean } {
+  if (!keadaan || keadaan.kunci !== kunci) return { daftar: [], dimuat: false, galat: '', adaLagi: false }
+  return {
+    daftar: keadaan.daftar,
+    dimuat: !keadaan.galat || keadaan.daftar.length > 0,
+    galat: keadaan.galat,
+    adaLagi: keadaan.berikutnya !== null,
+  }
+}
+
 export function useRiwayat({ kontrakId, batas = 20 }: { kontrakId?: string; batas?: number }): HasilRiwayat {
   const { nomorPerubahan } = useData()
-  const [daftar, setDaftar] = useState<CatatanRiwayat[]>([])
-  const [berikutnya, setBerikutnya] = useState<string | null>(null)
-  const [dimuat, setDimuat] = useState(false)
-  const [galat, setGalat] = useState('')
+  const kunci = `${kontrakId ?? ''}|${batas}`
+  const [keadaan, setKeadaan] = useState<KeadaanRiwayat | null>(null)
 
   useEffect(() => {
     // Jawaban dari permintaan yang sudah basi (saringan berganti, komponen dilepas) diabaikan.
     let batal = false
     api<HalamanRiwayat>(alamat(kontrakId, batas))
       .then((h) => {
-        if (batal) return
-        setDaftar(h.data)
-        setBerikutnya(h.berikutnya)
-        setGalat('')
-        setDimuat(true)
+        if (!batal) setKeadaan({ kunci, daftar: h.data, berikutnya: h.berikutnya, galat: '' })
       })
       .catch((e: unknown) => {
-        if (!batal && !sesiBerganti(e)) setGalat(pesanGalat(e))
+        if (!batal && !sesiBerganti(e))
+          setKeadaan((lama) =>
+            lama?.kunci === kunci ? { ...lama, galat: pesanGalat(e) } : { kunci, daftar: [], berikutnya: null, galat: pesanGalat(e) },
+          )
       })
     return () => {
       batal = true
     }
-  }, [kontrakId, batas, nomorPerubahan])
+  }, [kontrakId, batas, kunci, nomorPerubahan])
 
   const muatLagi = useCallback(async () => {
-    if (!berikutnya) return
+    if (keadaan?.kunci !== kunci || !keadaan.berikutnya) return
     try {
-      const h = await api<HalamanRiwayat>(alamat(kontrakId, batas, berikutnya))
-      setDaftar((lama) => gabungRiwayat(lama, h.data))
-      setBerikutnya(h.berikutnya)
+      const h = await api<HalamanRiwayat>(alamat(kontrakId, batas, keadaan.berikutnya))
+      // Saringan bisa sudah berganti selagi menunggu: halaman ini hanya digabung ke riwayat yang sama.
+      setKeadaan((lama) =>
+        lama?.kunci === kunci ? { ...lama, daftar: gabungRiwayat(lama.daftar, h.data), berikutnya: h.berikutnya } : lama,
+      )
     } catch (e) {
-      if (!sesiBerganti(e)) setGalat(pesanGalat(e))
+      if (!sesiBerganti(e)) setKeadaan((lama) => (lama?.kunci === kunci ? { ...lama, galat: pesanGalat(e) } : lama))
     }
-  }, [kontrakId, batas, berikutnya])
+  }, [kontrakId, batas, kunci, keadaan])
 
-  return { daftar, dimuat, galat, adaLagi: berikutnya !== null, muatLagi }
+  return { ...riwayatTerlihat(keadaan, kunci), muatLagi }
 }
