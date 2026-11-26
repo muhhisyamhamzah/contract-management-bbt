@@ -4,6 +4,7 @@
 // Akun yang keluar dinonaktifkan dulu dengan alasan (Hisyam 19 Nov 2026), lalu dilihat lewat filter "Nonaktif"
 // lengkap dengan alasan, kapan, dan oleh siapa. Akun nonaktif boleh dihapus permanen; akun aktif tidak.
 // Riwayat menyimpan nama sebagai teks, jadi jejak "siapa mengubah apa" tetap terbaca setelah akun dihapus.
+// Semua lewat backend sejak fase 5 (26 Nov 2026): /api/akun. Kata sandi sementara hanya tampil sekali di kartunya.
 
 import { useRef, useState, type KeyboardEvent } from 'react'
 import BarisAkun from '../components/BarisAkun'
@@ -17,7 +18,8 @@ import KartuSandiSementara from '../components/KartuSandiSementara'
 import GagalMuat from '../components/GagalMuat'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import TombolProses from '../components/TombolProses'
-import { ALASAN_NONAKTIF } from '../lib/akun'
+import { perluMuatUlangAkun } from '../lib/akunApi'
+import { pesanGalat, sesiBerganti } from '../lib/api'
 import { useData, usePengguna } from '../lib/data'
 import { useRiwayat } from '../lib/riwayat'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -79,10 +81,9 @@ function RiwayatAdmin() {
 }
 
 function Admin() {
-  // Akun yang masuk berasal dari server, daftar akun di sini masih contoh: "diri sendiri" dicocokkan lewat email
-  // sampai daftar akun memakai API (fase 5), lalu kembali dicocokkan lewat id.
   const pengguna = usePengguna()
-  const { akun, tambahAkun, resetSandi, ubahAktifAkun, hapusAkun } = useData()
+  const { akun, akunDimuat, galatAkun, muatUlangAkun, alasanNonaktif: daftarAlasan, tambahAkun, resetSandi, ubahAktifAkun, hapusAkun } =
+    useData()
   const tampilkanToast = useToast()
 
   const [tab, setTab] = useState<Tab>('akun')
@@ -97,6 +98,31 @@ function Admin() {
   const [saring, setSaring] = useState<SaringAkun>('semua')
   const [alasanNonaktif, setAlasanNonaktif] = useState('')
   const [keteranganNonaktif, setKeteranganNonaktif] = useState('')
+  // Dialog yang sedang menunggu server: tombolnya "Memproses…", dialog tetap terbuka kalau gagal.
+  const [memproses, setMemproses] = useState<'reset' | 'nonaktif' | 'hapus' | null>(null)
+
+  /** Menjalankan aksi akun di server. Gagal: toast pesan server; daftar basi sudah dimuat ulang, jadi dialog ditutup. */
+  async function jalankan(aksi: 'reset' | 'nonaktif' | 'hapus', kerja: () => Promise<void>, tutup: () => void) {
+    setMemproses(aksi)
+    try {
+      await kerja()
+    } catch (e) {
+      if (sesiBerganti(e)) return
+      if (perluMuatUlangAkun(e)) tutup()
+      tampilkanToast(pesanGalat(e))
+    } finally {
+      setMemproses(null)
+    }
+  }
+
+  async function aktifkanLagi(a: Akun) {
+    try {
+      await ubahAktifAkun(a.id, true)
+      tampilkanToast(`Akun ${a.nama} aktif lagi.`)
+    } catch (e) {
+      if (!sesiBerganti(e)) tampilkanToast(pesanGalat(e))
+    }
+  }
 
   const jumlahAktif = akun.filter((a) => a.aktif).length
   const jumlahSaring: Record<SaringAkun, number> = {
@@ -121,7 +147,7 @@ function Admin() {
         judul={tab === 'akun' ? 'Akun pengguna' : 'Riwayat perubahan'}
         keterangan={
           tab === 'akun'
-            ? `${jumlahAktif} dari ${akun.length} akun aktif. Pegawai yang keluar atau pindah dinonaktifkan dulu dengan alasan; setelah itu akunnya bisa dihapus.`
+            ? `${akunDimuat ? `${jumlahAktif} dari ${akun.length} akun aktif. ` : ''}Pegawai yang keluar atau pindah dinonaktifkan dulu dengan alasan; setelah itu akunnya bisa dihapus.`
             : 'Setiap perubahan pada kontrak dan akun: siapa, kapan, dan apa yang diubah.'
         }
         aksi={
@@ -162,7 +188,15 @@ function Admin() {
         </div>
 
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={`${KELAS_KOTAK} px-5 py-1 md:px-7`}>
-          {tab === 'akun' ? (
+          {tab === 'akun' && !akunDimuat ? (
+            galatAkun ? (
+              <GagalMuat judul="Akun belum bisa dimuat." pesan={galatAkun} onCobaLagi={() => void muatUlangAkun()} kelas="py-6" />
+            ) : (
+              <p role="status" className="m-0 py-6 text-teks-lembut">
+                Memuat akun…
+              </p>
+            )
+          ) : tab === 'akun' ? (
             <>
               <div
                 role="group"
@@ -187,7 +221,7 @@ function Admin() {
                   <BarisAkun
                     key={a.id}
                     akun={a}
-                    diriSendiri={a.email === pengguna.email}
+                    diriSendiri={a.id === pengguna.id}
                     onResetSandi={() => setTargetReset(a)}
                     onHapus={() => setTargetHapus(a)}
                     onAturEmail={() => setTargetEmail(a)}
@@ -197,8 +231,7 @@ function Admin() {
                         setKeteranganNonaktif('')
                         setTargetNonaktif(a)
                       } else {
-                        ubahAktifAkun(a.id, true)
-                        tampilkanToast(`Akun ${a.nama} aktif lagi.`)
+                        void aktifkanLagi(a)
                       }
                     }}
                   />
@@ -213,16 +246,17 @@ function Admin() {
 
       <DialogEmailNotifikasi
         akun={targetEmail}
-        diriSendiri={targetEmail?.email === pengguna.email}
+        diriSendiri={targetEmail?.id === pengguna.id}
         onTutup={() => setTargetEmail(null)}
       />
       <DialogTambahAkun
         terbuka={dialogTambah}
         onBatal={() => setDialogTambah(false)}
-        onSimpan={(isi) => {
-          const sandi = tambahAkun(isi)
+        onSimpan={async (isi) => {
+          // Gagal: tambahAkun melempar, dan DialogTambahAkun menampilkan pesannya (dialog tetap terbuka).
+          const sandi = await tambahAkun(isi)
           setDialogTambah(false)
-          setKartuSandi({ ...isi, sandi, judul: 'Akun dibuat' })
+          setKartuSandi({ nama: isi.nama.trim(), email: isi.email.trim().toLowerCase(), sandi, judul: 'Akun dibuat' })
         }}
       />
 
@@ -231,12 +265,20 @@ function Admin() {
         judul="Reset kata sandi?"
         pesan={targetReset ? `Kata sandi lama ${targetReset.nama} tidak bisa dipakai lagi. Kata sandi sementara baru akan dibuat.` : ''}
         labelKonfirmasi="Reset sandi"
+        memproses={memproses === 'reset'}
+        labelMemproses="Memproses…"
         onKonfirmasi={() => {
-          if (targetReset) {
-            const sandi = resetSandi(targetReset.id)
-            setKartuSandi({ nama: targetReset.nama, email: targetReset.email, sandi, judul: 'Kata sandi direset' })
-          }
-          setTargetReset(null)
+          const target = targetReset
+          if (!target) return
+          void jalankan(
+            'reset',
+            async () => {
+              const sandi = await resetSandi(target.id)
+              setTargetReset(null)
+              setKartuSandi({ nama: target.nama, email: target.email, sandi, judul: 'Kata sandi direset' })
+            },
+            () => setTargetReset(null),
+          )
         }}
         onBatal={() => setTargetReset(null)}
       />
@@ -252,12 +294,20 @@ function Admin() {
         labelKonfirmasi="Nonaktifkan"
         bahaya
         konfirmasiNonaktif={!alasanNonaktif}
+        memproses={memproses === 'nonaktif'}
+        labelMemproses="Memproses…"
         onKonfirmasi={() => {
-          if (targetNonaktif && alasanNonaktif) {
-            ubahAktifAkun(targetNonaktif.id, false, { alasan: alasanNonaktif, keterangan: keteranganNonaktif.trim() })
-            tampilkanToast(`Akun ${targetNonaktif.nama} dinonaktifkan.`)
-          }
-          setTargetNonaktif(null)
+          const target = targetNonaktif
+          if (!target || !alasanNonaktif) return
+          void jalankan(
+            'nonaktif',
+            async () => {
+              await ubahAktifAkun(target.id, false, { alasan: alasanNonaktif, keterangan: keteranganNonaktif.trim() })
+              setTargetNonaktif(null)
+              tampilkanToast(`Akun ${target.nama} dinonaktifkan.`)
+            },
+            () => setTargetNonaktif(null),
+          )
         }}
         onBatal={() => setTargetNonaktif(null)}
       >
@@ -276,7 +326,7 @@ function Admin() {
             <option value="" disabled>
               Pilih alasan
             </option>
-            {ALASAN_NONAKTIF.map((a) => (
+            {daftarAlasan.map((a) => (
               <option key={a} value={a}>
                 {a}
               </option>
@@ -313,12 +363,20 @@ function Admin() {
         }
         labelKonfirmasi="Hapus permanen"
         bahaya
+        memproses={memproses === 'hapus'}
+        labelMemproses="Menghapus…"
         onKonfirmasi={() => {
-          if (targetHapus) {
-            hapusAkun(targetHapus.id)
-            tampilkanToast(`Akun ${targetHapus.nama} dihapus.`)
-          }
-          setTargetHapus(null)
+          const target = targetHapus
+          if (!target) return
+          void jalankan(
+            'hapus',
+            async () => {
+              await hapusAkun(target.id)
+              setTargetHapus(null)
+              tampilkanToast(`Akun ${target.nama} dihapus.`)
+            },
+            () => setTargetHapus(null),
+          )
         }}
         onBatal={() => setTargetHapus(null)}
       />

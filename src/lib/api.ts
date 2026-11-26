@@ -97,7 +97,7 @@ export function saatSesiHabis(dengar: () => void): () => void {
   }
 }
 
-type Metode = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Metode = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** Opsi tambahan permintaan: kunci Idempotency (POST yang bisa membuat data ganda) dan batas tunggu sendiri. */
 export type OpsiApi = { kunci?: string; batasMs?: number }

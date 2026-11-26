@@ -1,7 +1,7 @@
 // Jalur untuk membaca dan mengubah data (kontrak, akun, riwayat, sesi masuk) dari halaman mana pun.
 // Isinya disediakan oleh src/components/PenyediaData.tsx.
 // Masuk, sesi, profil, dan ganti kata sandi sudah lewat backend (fase 2, 25 Nov 2026).
-// Kontrak, dokumen, dan riwayat juga lewat backend (fase 3B). Daftar akun di Admin masih data contoh sampai fase 5.
+// Kontrak, dokumen, dan riwayat juga lewat backend (fase 3B). Kelola akun di Admin lewat backend sejak fase 5.
 //
 // Cara pakai di komponen:
 //   const { kontrak, tambahKontrak, ubahKontrak } = useData()
@@ -39,8 +39,15 @@ export type NilaiData = {
   muatUlangKontrak: () => Promise<void>
   /** Naik setiap perubahan berhasil; useRiwayat memuat ulang riwayat saat nilai ini berubah. */
   nomorPerubahan: number
-  /** Daftar akun di menu Admin. Masih data contoh sampai fase 5. */
+  /** Daftar akun di menu Admin (GET /api/akun). Hanya dimuat untuk admin; pengguna biasa selalu []. */
   akun: Akun[]
+  akunDimuat: boolean
+  /** Pesan galat saat daftar akun gagal dimuat, atau ''. */
+  galatAkun: string
+  /** Memuat ulang daftar akun dan pilihan alasan nonaktif (tombol "Coba lagi"). */
+  muatUlangAkun: () => Promise<void>
+  /** Pilihan alasan nonaktif dari server (GET /api/akun/alasan-nonaktif). */
+  alasanNonaktif: string[]
   /** Akun yang sedang masuk, atau null kalau belum masuk. */
   pengguna: Akun | null
   /** false selama sesi dari token tersimpan sedang diperiksa ke server (GET /api/auth/saya). */
@@ -78,19 +85,18 @@ export type NilaiData = {
   /** Tautan file bertanda tangan (berlaku 10 menit). Minta baru setiap kali membuka atau mengunduh. */
   tautanDokumen: (dokumenId: string, unduh: boolean) => Promise<string>
 
-  /** Membuat akun baru. Mengembalikan kata sandi sementara. */
-  tambahAkun: (isi: IsianAkunBaru) => string
-  /** Membuat kata sandi sementara baru. Mengembalikan kata sandi itu. */
-  resetSandi: (akunId: string) => string
+  // Kelola akun lewat server (fase 5). Semua melempar GalatApi kalau gagal; galat yang berarti daftar di layar basi
+  // (akun sudah dihapus atau keadaannya berubah oleh admin lain) memuat ulang daftar akun lebih dulu.
+  /** Membuat akun baru. Mengembalikan kata sandi sementara (hanya sekali ini). */
+  tambahAkun: (isi: IsianAkunBaru) => Promise<string>
+  /** Membuat kata sandi sementara baru. Sesi lama pemilik akun langsung berakhir. */
+  resetSandi: (akunId: string) => Promise<string>
   /** Mengaktifkan atau menonaktifkan akun. Menonaktifkan wajib menyertakan alasan (dicatat di akun dan riwayat). */
-  ubahAktifAkun: (akunId: string, aktif: boolean, alasan?: Pick<CatatanNonaktif, 'alasan' | 'keterangan'>) => void
-  /**
-   * Menghapus akun secara permanen. HANYA untuk akun yang sudah nonaktif (Hisyam 19 Nov 2026).
-   * Masih data contoh sampai fase 5 (tidak dicatat di riwayat server).
-   */
-  hapusAkun: (akunId: string) => void
+  ubahAktifAkun: (akunId: string, aktif: boolean, alasan?: Pick<CatatanNonaktif, 'alasan' | 'keterangan'>) => Promise<void>
+  /** Menghapus akun secara permanen. HANYA untuk akun yang sudah nonaktif (Hisyam 19 Nov 2026). */
+  hapusAkun: (akunId: string) => Promise<void>
   /** Mengganti email penerima pengingat (kosong = email kantor). Bisa oleh pemilik akun atau admin. Dicatat di riwayat. */
-  ubahEmailNotifikasi: (akunId: string, email: string) => void
+  ubahEmailNotifikasi: (akunId: string, email: string) => Promise<void>
   /**
    * Mengubah nama dan jabatan akun yang sedang masuk (PATCH /api/auth/saya). Backend mencatatnya di riwayat.
    * Melempar GalatApi kalau gagal (pesan per kotak di `kolom`).

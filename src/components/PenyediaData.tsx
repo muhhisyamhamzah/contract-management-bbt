@@ -5,10 +5,9 @@
 // jadi memuat ulang halaman memulihkan sesi lewat GET /api/auth/saya; menutup tab berarti keluar.
 // Kontrak, dokumen, dan riwayat juga dari backend (fase 3B, 26 Nov 2026): daftar kontrak dimuat setelah masuk,
 // dan setiap perubahan mengganti kontrak itu dengan jawaban server (yang membawa revisi baru).
-// Daftar akun (Admin) dan notifikasi dibaca masih data contoh di memori sampai fase 5 dan 6.
+// Daftar akun (Admin) juga dari backend (fase 5): hanya dimuat untuk admin. Notifikasi dibaca masih di memori sampai fase 6.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { akunContoh } from '../data/akunContoh'
 import {
   ambilToken,
   api,
@@ -38,18 +37,17 @@ import {
   type IsianKontrakApi,
   type UbahanKontrak,
 } from '../lib/kontrakApi'
+import { buangAkun, gantiAkunDiDaftar, isianAkunApi, perluMuatUlangAkun } from '../lib/akunApi'
 import { hasilMasukDariGalat } from '../lib/sesi'
 import type { Akun, CatatanNonaktif, Dokumen, JenisDokumen, Kontrak } from '../types/kontrak'
 
 const PESAN_SESI_BERAKHIR = 'Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.'
 
-/** Kata sandi sementara 10 karakter, tanpa huruf yang mirip (0/O, 1/l). */
-function buatSandiSementara(): string {
-  const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-  const acak = new Uint32Array(10)
-  crypto.getRandomValues(acak)
-  return Array.from(acak, (n) => huruf[n % huruf.length]).join('')
-}
+/**
+ * Daftar akun dan alasan nonaktif beserta pemilik sesinya (id admin). Daftar milik sesi lain tidak pernah tampil:
+ * dianggap belum dimuat (pola sama dengan useRiwayat).
+ */
+type KeadaanAkun = { kunci: string; daftar: Akun[]; alasan: string[]; dimuat: boolean; galat: string }
 
 type Props = {
   children: ReactNode
@@ -61,7 +59,7 @@ function PenyediaData({ children }: Props) {
   const [galatKontrak, setGalatKontrak] = useState('')
   // Naik setiap perubahan berhasil, supaya riwayat (useRiwayat) dimuat ulang.
   const [nomorPerubahan, setNomorPerubahan] = useState(0)
-  const [akun, setAkun] = useState<Akun[]>(akunContoh)
+  const [keadaanAkun, setKeadaanAkun] = useState<KeadaanAkun | null>(null)
 
   /** Daftar kontrak milik sesi lama dibuang (keluar atau sesi habis). */
   function kosongkanKontrak() {
@@ -104,12 +102,14 @@ function PenyediaData({ children }: Props) {
         setPengguna(null)
         setPesanSesi(PESAN_SESI_BERAKHIR)
         kosongkanKontrak()
+        setKeadaanAkun(null)
       }),
     [],
   )
 
-  const namaPengguna = pengguna?.nama ?? '[Tidak diketahui]'
   const penggunaId = pengguna?.id ?? null
+  // Daftar akun hanya untuk admin (GET /api/akun menolak pengguna biasa dengan 403).
+  const adminId = pengguna?.peran === 'admin' ? pengguna.id : null
 
   const muatUlangKontrak = useCallback(async () => {
     setGalatKontrak('')
@@ -139,6 +139,70 @@ function PenyediaData({ children }: Props) {
       batal = true
     }
   }, [penggunaId])
+
+  /** Memuat daftar akun dan pilihan alasan nonaktif sekaligus. */
+  const ambilAkun = useCallback(
+    () => Promise.all([api<Akun[]>('/api/akun'), api<string[]>('/api/akun/alasan-nonaktif')]),
+    [],
+  )
+
+  // Daftar akun dimuat setelah admin masuk.
+  useEffect(() => {
+    if (adminId === null) return
+    let batal = false
+    ambilAkun()
+      .then(([daftar, alasan]) => {
+        if (!batal) setKeadaanAkun({ kunci: adminId, daftar, alasan, dimuat: true, galat: '' })
+      })
+      .catch((e: unknown) => {
+        if (!batal && !sesiBerganti(e)) setKeadaanAkun({ kunci: adminId, daftar: [], alasan: [], dimuat: false, galat: pesanGalat(e) })
+      })
+    return () => {
+      batal = true
+    }
+  }, [adminId, ambilAkun])
+
+  const muatUlangAkun = useCallback(async () => {
+    if (adminId === null) return
+    // Belum ada daftar yang tampil: kembali ke "Memuat…". Sudah ada: daftar tetap sampai jawaban baru datang.
+    setKeadaanAkun((lama) => (lama?.kunci === adminId && lama.dimuat ? { ...lama, galat: '' } : null))
+    try {
+      const [daftar, alasan] = await ambilAkun()
+      setKeadaanAkun({ kunci: adminId, daftar, alasan, dimuat: true, galat: '' })
+    } catch (e) {
+      if (!sesiBerganti(e))
+        setKeadaanAkun((lama) =>
+          lama?.kunci === adminId && lama.dimuat
+            ? { ...lama, galat: pesanGalat(e) }
+            : { kunci: adminId, daftar: [], alasan: [], dimuat: false, galat: pesanGalat(e) },
+        )
+    }
+  }, [adminId, ambilAkun])
+
+  const akunCocok = keadaanAkun !== null && keadaanAkun.kunci === adminId
+  const akun = useMemo(() => (akunCocok ? keadaanAkun.daftar : []), [akunCocok, keadaanAkun])
+  const alasanNonaktif = useMemo(() => (akunCocok ? keadaanAkun.alasan : []), [akunCocok, keadaanAkun])
+  const akunDimuat = akunCocok && keadaanAkun.dimuat
+  const galatAkun = akunCocok ? keadaanAkun.galat : ''
+
+  /** Menyimpan jawaban server untuk satu akun (daftar Admin dan, kalau akun sendiri, pengguna yang masuk). */
+  const terimaAkun = useCallback(
+    (baru: Akun) => {
+      setKeadaanAkun((lama) => (lama ? { ...lama, daftar: gantiAkunDiDaftar(lama.daftar, baru) } : lama))
+      if (baru.id === penggunaId) setPengguna(baru)
+      setNomorPerubahan((n) => n + 1)
+    },
+    [penggunaId],
+  )
+
+  /** Daftar akun di layar basi (admin lain baru saja mengubahnya): muat ulang, lalu lempar galatnya. */
+  const tanganiGalatAkun = useCallback(
+    async (e: unknown): Promise<never> => {
+      if (perluMuatUlangAkun(e)) await muatUlangAkun()
+      throw e
+    },
+    [muatUlangAkun],
+  )
 
   /** Menyimpan jawaban server untuk satu kontrak dan menandai ada perubahan (riwayat dimuat ulang). */
   const terima = useCallback((baru: Kontrak) => {
@@ -175,6 +239,7 @@ function PenyediaData({ children }: Props) {
     setPengguna(null)
     setPesanSesi('')
     kosongkanKontrak()
+    setKeadaanAkun(null)
   }, [])
 
   const tambahKontrak = useCallback(
@@ -255,51 +320,58 @@ function PenyediaData({ children }: Props) {
   }, [])
 
   const tambahAkun = useCallback(
-    (isi: IsianAkunBaru) => {
-      const sandi = buatSandiSementara()
-      setAkun((lama) => [...lama, { ...isi, emailNotifikasi: isi.emailNotifikasi?.trim() || undefined, id: `a-${Date.now()}`, aktif: true, sandi }])
-      return sandi
+    async (isi: IsianAkunBaru) => {
+      const hasil = await api<{ akun: Akun; sandiSementara: string }>('/api/akun', 'POST', isianAkunApi(isi))
+      terimaAkun(hasil.akun)
+      return hasil.sandiSementara
     },
-    [],
+    [terimaAkun],
   )
 
   const resetSandi = useCallback(
-    (akunId: string) => {
-      const sandi = buatSandiSementara()
-      setAkun((lama) => lama.map((a) => (a.id === akunId ? { ...a, sandi } : a)))
-      return sandi
+    async (akunId: string) => {
+      try {
+        const hasil = await api<{ sandiSementara: string }>(`/api/akun/${akunId}/reset-sandi`, 'POST')
+        setNomorPerubahan((n) => n + 1)
+        return hasil.sandiSementara
+      } catch (e) {
+        return tanganiGalatAkun(e)
+      }
     },
-    [],
+    [tanganiGalatAkun],
   )
 
   const ubahAktifAkun = useCallback(
-    (akunId: string, aktif: boolean, alasan?: Pick<CatatanNonaktif, 'alasan' | 'keterangan'>) => {
-      const nonaktif: CatatanNonaktif | undefined =
-        !aktif && alasan ? { ...alasan, waktu: new Date().toISOString(), oleh: namaPengguna } : undefined
-      setAkun((lama) => lama.map((a) => (a.id === akunId ? { ...a, aktif, nonaktif } : a)))
+    async (akunId: string, aktif: boolean, alasan?: Pick<CatatanNonaktif, 'alasan' | 'keterangan'>) => {
+      const jalan = aktif
+        ? api<Akun>(`/api/akun/${akunId}/aktifkan`, 'POST')
+        : api<Akun>(`/api/akun/${akunId}/nonaktifkan`, 'POST', { alasan: alasan?.alasan ?? '', keterangan: alasan?.keterangan ?? '' })
+      await jalan.then(terimaAkun, tanganiGalatAkun)
     },
-    [namaPengguna],
+    [terimaAkun, tanganiGalatAkun],
   )
 
   const hapusAkun = useCallback(
-    (akunId: string) => {
-      const target = akun.find((a) => a.id === akunId)
-      // Akun aktif tidak boleh dihapus langsung: harus dinonaktifkan dulu (dengan alasan).
-      if (!target || target.aktif) return
-      setAkun((lama) => lama.filter((a) => a.id !== akunId))
+    async (akunId: string) => {
+      try {
+        await api<void>(`/api/akun/${akunId}`, 'DELETE')
+      } catch (e) {
+        return tanganiGalatAkun(e)
+      }
+      setKeadaanAkun((lama) => (lama ? { ...lama, daftar: buangAkun(lama.daftar, akunId) } : lama))
+      setNomorPerubahan((n) => n + 1)
     },
-    [akun],
+    [tanganiGalatAkun],
   )
 
   const ubahEmailNotifikasi = useCallback(
-    (akunId: string, email: string) => {
-      const baru = email.trim() || undefined
-      setAkun((lama) => lama.map((a) => (a.id === akunId ? { ...a, emailNotifikasi: baru } : a)))
-      // Email pengingat milik sendiri (halaman Profil). Belum ada endpoint-nya: hanya tersimpan di tab ini
-      // sampai fase 5, hilang saat halaman dimuat ulang.
-      setPengguna((p) => (p && p.id === akunId ? { ...p, emailNotifikasi: baru } : p))
+    async (akunId: string, email: string) => {
+      const baru = await api<Akun>(`/api/akun/${akunId}/email-notifikasi`, 'PUT', { emailNotifikasi: email.trim() }).catch(
+        tanganiGalatAkun,
+      )
+      terimaAkun(baru)
     },
-    [],
+    [terimaAkun, tanganiGalatAkun],
   )
 
   // Riwayat ubah profil dan ganti sandi dicatat oleh backend, bukan di riwayat contoh.
@@ -325,6 +397,10 @@ function PenyediaData({ children }: Props) {
       muatUlangKontrak,
       nomorPerubahan,
       akun,
+      akunDimuat,
+      galatAkun,
+      muatUlangAkun,
+      alasanNonaktif,
       pengguna,
       sesiDimuat,
       pesanSesi,
@@ -356,6 +432,10 @@ function PenyediaData({ children }: Props) {
       muatUlangKontrak,
       nomorPerubahan,
       akun,
+      akunDimuat,
+      galatAkun,
+      muatUlangAkun,
+      alasanNonaktif,
       pengguna,
       sesiDimuat,
       pesanSesi,

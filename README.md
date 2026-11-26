@@ -6,8 +6,9 @@ Rancangan backend: `docs/RANCANGAN-BACKEND.md`.
 ## Menjalankan website
 
 Website wajib memakai backend: masuk, sesi, profil, ganti kata sandi (fase 2), serta kontrak, dokumen, adendum,
-dan riwayat (fase 3B, 26 Nov 2026) semuanya lewat API. Kontrak contoh fiktif berasal dari `seed.py --contoh`.
-Yang masih data contoh di browser: daftar akun di menu Admin, notifikasi yang sudah dibaca, dan email pengingat.
+dan riwayat (fase 3B, 26 Nov 2026), serta kelola akun di menu Admin dan email pengingat (fase 5) semuanya lewat API.
+Akun dan kontrak contoh fiktif berasal dari `seed.py --contoh`. Yang masih di browser saja: notifikasi yang sudah
+dibaca (fase 6). Email pengingat baru disimpan alamatnya; pengirimannya dibuat di fase 6.
 
 Butuh dua terminal:
 

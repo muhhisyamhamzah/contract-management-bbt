@@ -1,11 +1,13 @@
 // Dialog "Email pengingat": mengatur email pribadi (misalnya Gmail) yang menerima pengingat kontrak
 // (permintaan atasan, 20 Nov 2026). Dibuka dari halaman Profil (akun sendiri) atau dari halaman Admin (akun siapa pun).
 // Kosong berarti pengingat dikirim ke email kantor. Tidak perlu izin: langsung aktif setelah disimpan.
+// Disimpan lewat PUT /api/akun/{id}/email-notifikasi (fase 5); dialog tetap terbuka kalau server menolak.
 
 import { useState } from 'react'
 import DialogKonfirmasi from './DialogKonfirmasi'
 import IsianForm from './IsianForm'
 import { cekEmailNotifikasi } from '../lib/akun'
+import { pesanGalat, pesanKolom, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import { KELAS_ISIAN } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
@@ -29,17 +31,29 @@ function IsiDialog({ akun, diriSendiri, onTutup }: { akun: Akun; diriSendiri: bo
   const tampilkanToast = useToast()
   const [isi, setIsi] = useState(akun.emailNotifikasi ?? '')
   const [sudahDicoba, setSudahDicoba] = useState(false)
-  const galat = sudahDicoba ? cekEmailNotifikasi(isi, akun.email) : ''
+  const [memproses, setMemproses] = useState(false)
+  const [galatServer, setGalatServer] = useState<unknown>(null)
+  const galat = (sudahDicoba ? cekEmailNotifikasi(isi, akun.email) : '') || pesanKolom(galatServer, 'emailNotifikasi')
+  const pesanUmum = galatServer && !pesanKolom(galatServer, 'emailNotifikasi') ? pesanGalat(galatServer) : ''
 
-  function simpan() {
+  async function simpan() {
+    if (memproses) return
     setSudahDicoba(true)
     if (cekEmailNotifikasi(isi, akun.email)) {
       document.getElementById('email-pengingat')?.focus()
       return
     }
-    ubahEmailNotifikasi(akun.id, isi)
-    tampilkanToast(`Email tersimpan. Pengingat dikirim ke ${isi.trim() || akun.email}`)
-    onTutup()
+    setGalatServer(null)
+    setMemproses(true)
+    try {
+      await ubahEmailNotifikasi(akun.id, isi)
+      tampilkanToast(`Email tersimpan. Pengingat dikirim ke ${isi.trim() || akun.email}`)
+      onTutup()
+    } catch (e) {
+      if (!sesiBerganti(e)) setGalatServer(e)
+    } finally {
+      setMemproses(false)
+    }
   }
 
   return (
@@ -53,9 +67,15 @@ function IsiDialog({ akun, diriSendiri, onTutup }: { akun: Akun; diriSendiri: bo
         </>
       }
       labelKonfirmasi="Simpan email"
-      onKonfirmasi={simpan}
+      memproses={memproses}
+      onKonfirmasi={() => void simpan()}
       onBatal={onTutup}
     >
+      {pesanUmum && (
+        <p role="alert" className="m-0 mb-3 rounded-xl bg-hapus-latar px-3.5 py-3 text-[13px] font-semibold text-hapus-teks">
+          {pesanUmum}
+        </p>
+      )}
       <IsianForm
         id="email-pengingat"
         label="Email pribadi (Gmail)"
@@ -69,9 +89,12 @@ function IsiDialog({ akun, diriSendiri, onTutup }: { akun: Akun; diriSendiri: bo
             autoComplete="email"
             spellCheck={false}
             value={isi}
-            onChange={(e) => setIsi(e.target.value)}
+            onChange={(e) => {
+              setIsi(e.target.value)
+              setGalatServer(null)
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') simpan()
+              if (e.key === 'Enter') void simpan()
             }}
             className={`${KELAS_ISIAN} h-11`}
           />

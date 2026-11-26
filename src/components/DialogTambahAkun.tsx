@@ -1,7 +1,10 @@
 // Dialog form untuk admin membuat akun baru: nama, email kantor, email pengingat (Gmail pribadi), jabatan, dan peran.
 // Email yang sudah terdaftar ditolak. Setelah dibuat, kata sandi sementara ditampilkan.
+// Disimpan lewat POST /api/akun (fase 5). Pesan dari server (misalnya email ganda karena admin lain baru saja membuat
+// akun yang sama) tampil di bawah kotak isiannya; dialog tetap terbuka.
 
 import { useState } from 'react'
+import { pesanGalat, pesanKolom, sesiBerganti } from '../lib/api'
 import { useData, type IsianAkunBaru } from '../lib/data'
 import { KELAS_ISIAN } from '../lib/tataLetak'
 import type { Peran } from '../types/kontrak'
@@ -12,8 +15,8 @@ import IsianForm from './IsianForm'
 type Props = {
   terbuka: boolean
   onBatal: () => void
-  /** Dipanggil dengan isian yang sudah sah. */
-  onSimpan: (isi: IsianAkunBaru) => void
+  /** Dipanggil dengan isian yang sudah sah. Melempar galat dari server kalau gagal (dialog tetap terbuka). */
+  onSimpan: (isi: IsianAkunBaru) => Promise<void>
 }
 
 const ISIAN_AWAL: IsianAkunBaru = { nama: '', email: '', jabatan: 'Tim Pengadaan', peran: 'pengguna', emailNotifikasi: '' }
@@ -22,6 +25,9 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
   const { akun } = useData()
   const [isi, setIsi] = useState<IsianAkunBaru>(ISIAN_AWAL)
   const [sudahDicoba, setSudahDicoba] = useState(false)
+  const [memproses, setMemproses] = useState(false)
+  // Galat terakhir dari server: pesan per kolom, atau satu pesan umum.
+  const [galatServer, setGalatServer] = useState<unknown>(null)
 
   const galat: Partial<Record<keyof IsianAkunBaru, string>> = {}
   if (sudahDicoba) {
@@ -34,14 +40,24 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
     const galatEmailPengingat = cekEmailNotifikasi(isi.emailNotifikasi ?? '', isi.email.trim())
     if (galatEmailPengingat) galat.emailNotifikasi = galatEmailPengingat
   }
+  // Pesan server untuk kolom yang tidak ditolak di browser (misalnya email ganda akibat admin lain).
+  for (const kolom of ['nama', 'email', 'jabatan', 'emailNotifikasi'] as const) {
+    const pesan = pesanKolom(galatServer, kolom)
+    if (pesan && !galat[kolom]) galat[kolom] = pesan
+  }
+  const adaPesanKolom = ['nama', 'email', 'jabatan', 'emailNotifikasi'].some((k) => pesanKolom(galatServer, k))
+  const pesanUmum = galatServer && !adaPesanKolom ? pesanGalat(galatServer) : ''
 
   function tutup() {
+    if (memproses) return
     setIsi(ISIAN_AWAL)
     setSudahDicoba(false)
+    setGalatServer(null)
     onBatal()
   }
 
-  function simpan() {
+  async function simpan() {
+    if (memproses) return
     setSudahDicoba(true)
     const nama = isi.nama.trim()
     const email = isi.email.trim()
@@ -52,9 +68,17 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
       isi.jabatan.trim() &&
       !cekEmailNotifikasi(isi.emailNotifikasi ?? '', email)
     if (!sah) return
-    onSimpan({ ...isi, nama, email, jabatan: isi.jabatan.trim() })
-    setIsi(ISIAN_AWAL)
-    setSudahDicoba(false)
+    setGalatServer(null)
+    setMemproses(true)
+    try {
+      await onSimpan({ ...isi, nama, email, jabatan: isi.jabatan.trim() })
+      setIsi(ISIAN_AWAL)
+      setSudahDicoba(false)
+    } catch (e) {
+      if (!sesiBerganti(e)) setGalatServer(e)
+    } finally {
+      setMemproses(false)
+    }
   }
 
   return (
@@ -63,10 +87,16 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
       judul="Tambah akun"
       pesan="Kata sandi sementara dibuat otomatis setelah akun disimpan."
       labelKonfirmasi="Buat akun"
-      onKonfirmasi={simpan}
+      memproses={memproses}
+      onKonfirmasi={() => void simpan()}
       onBatal={tutup}
     >
       <div className="flex flex-col gap-4">
+        {pesanUmum && (
+          <p role="alert" className="m-0 rounded-xl bg-hapus-latar px-3.5 py-3 text-[13px] font-semibold text-hapus-teks">
+            {pesanUmum}
+          </p>
+        )}
         <IsianForm id="akun-nama" label="Nama lengkap" wajib galat={galat.nama}>
           {(props) => (
             <input {...props} type="text" value={isi.nama} onChange={(e) => setIsi({ ...isi, nama: e.target.value })} className={`${KELAS_ISIAN} h-11`} />
