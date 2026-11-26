@@ -10,7 +10,7 @@
 // - riwayat mencatat tanggal akhir lama dan baru.
 // Adendum yang TIDAK memperpanjang (misalnya hanya mengubah pasal) cukup diunggah lewat kartu Dokumen di Detail.
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BagianForm from '../components/BagianForm'
 import DialogKonfirmasi from '../components/DialogKonfirmasi'
@@ -20,7 +20,7 @@ import KeadaanKosong from '../components/KeadaanKosong'
 import KepalaHalaman from '../components/KepalaHalaman'
 import TabelBanding from '../components/TabelBanding'
 import UnggahFile from '../components/UnggahFile'
-import { pesanGalatUnggah } from '../lib/api'
+import { GalatApi, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import { buatKunci } from '../lib/kontrakApi'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -59,6 +59,13 @@ function CatatAdendum() {
   }))
   const [sudahDicoba, setSudahDicoba] = useState(false)
   const [konfirmasi, setKonfirmasi] = useState(false)
+  const [menyimpan, setMenyimpan] = useState(false)
+  // Pesan per kotak dari server; dihapus per kotak saat kotak itu diubah.
+  const [galatServer, setGalatServer] = useState<Partial<Record<KolomAdendum, string>>>({})
+  // Kontrak sudah diubah orang lain sejak halaman ini dibuka (409 DATA_SUDAH_BERUBAH).
+  const [dataBasi, setDataBasi] = useState(false)
+  // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
+  const kunciRef = useRef<string | null>(null)
 
   if (!kontrak) {
     return (
@@ -87,7 +94,14 @@ function CatatAdendum() {
   function periksa(data: IsianAdendum): Partial<Record<KolomAdendum, string>> {
     const galat: Partial<Record<KolomAdendum, string>> = {}
     if (!data.file) galat.file = 'Unggah file adendum yang sudah ditandatangani.'
+    // Sama dengan backend: urutan versi mengikuti tanggal dokumen, jadi adendum tidak boleh bertanggal mundur.
+    const terakhir = kontrak?.dokumen
+      .filter((d) => d.jenis === 'PKS utama' || d.jenis === 'Adendum')
+      .reduce((maks, d) => (d.tanggal > maks ? d.tanggal : maks), '')
     if (!data.tanggalAdendum) galat.tanggalAdendum = 'Isi tanggal adendum, sesuai yang tertulis di dokumen.'
+    else if (terakhir && data.tanggalAdendum < terakhir)
+      galat.tanggalAdendum = `Tanggal adendum tidak boleh sebelum PKS atau adendum terakhir (${formatTanggalSingkat(terakhir)}).`
+    else if (data.tanggalAdendum > hariIniTeks()) galat.tanggalAdendum = 'Tanggal adendum tidak boleh setelah hari ini.'
     if (!data.tanggalBerakhir) galat.tanggalBerakhir = 'Isi akhir kontrak yang baru, sesuai dokumen adendum.'
     else if (kontrak && data.tanggalBerakhir <= kontrak.tanggalBerakhir)
       galat.tanggalBerakhir = `Harus setelah akhir kontrak sekarang (${formatTanggal(kontrak.tanggalBerakhir)}). Kalau adendum tidak memperpanjang, unggah filenya lewat kartu Dokumen di halaman detail.`
@@ -95,11 +109,18 @@ function CatatAdendum() {
     return galat
   }
 
-  const galat = sudahDicoba ? periksa(isian) : {}
+  const galat = { ...galatServer, ...(sudahDicoba ? periksa(isian) : {}) }
   const jumlahGalat = Object.keys(galat).length
 
   function ubah<K extends KolomAdendum>(kolom: K, nilai: IsianAdendum[K]) {
     setIsian((lama) => ({ ...lama, [kolom]: nilai }))
+    kunciRef.current = null
+    if (kolom in galatServer)
+      setGalatServer((lama) => {
+        const sisa = { ...lama }
+        delete sisa[kolom]
+        return sisa
+      })
   }
 
   function kirim(event: FormEvent) {
@@ -119,24 +140,52 @@ function CatatAdendum() {
   }
 
   async function simpan() {
-    if (!kontrak || !isian.file?.berkas) return
+    if (!kontrak || !isian.file?.berkas || menyimpan) return
     const isi = {
       revisi: kontrak.revisi,
       tanggalAdendum: isian.tanggalAdendum,
       tanggalBerakhir: isian.tanggalBerakhir,
       nilai: Number(isian.nilai),
     }
+    kunciRef.current ??= buatKunci()
+    setMenyimpan(true)
     try {
-      await catatAdendum(kontrak.id, isi, isian.file.berkas, buatKunci())
+      await catatAdendum(kontrak.id, isi, isian.file.berkas, kunciRef.current)
     } catch (e) {
       setKonfirmasi(false)
-      tampilkanToast(pesanGalatUnggah(e))
+      if (sesiBerganti(e)) return
+      if (e instanceof GalatApi && e.kode === 'DATA_SUDAH_BERUBAH') {
+        setDataBasi(true)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+      const dariServer: Partial<Record<KolomAdendum, string>> = {}
+      if (e instanceof GalatApi) for (const kolom of URUTAN) if (e.kolom[kolom]) dariServer[kolom] = e.kolom[kolom]
+      const pertama = URUTAN.find((kolom) => dariServer[kolom])
+      if (pertama) {
+        setGalatServer(dariServer)
+        requestAnimationFrame(() => document.getElementById(`isian-adendum-${pertama}`)?.focus())
+      } else {
+        tampilkanToast(pesanGalatUnggah(e))
+      }
       return
+    } finally {
+      setMenyimpan(false)
     }
+    kunciRef.current = null
     setKonfirmasi(false)
     tampilkanToast('Adendum tersimpan.')
     navigate(`/kontrak/${kontrak.id}`, { replace: true })
   }
+
+  /** Setelah kontrak diubah orang lain: pakai data terbaru (akhir kontrak dan nilai) sebagai dasar pemeriksaan. */
+  function muatDataTerbaru() {
+    if (kontrak) setIsian((lama) => ({ ...lama, nilai: String(kontrak.nilai) }))
+    setGalatServer({})
+    setDataBasi(false)
+    kunciRef.current = null
+  }
+
 
   // Perbandingan sebelum dan sesudah, ditampilkan langsung saat mengisi supaya akibatnya jelas.
   const akhirSah = Boolean(isian.tanggalBerakhir) && isian.tanggalBerakhir > kontrak.tanggalBerakhir
@@ -189,6 +238,18 @@ function CatatAdendum() {
 
       <main id="konten" className={`${KELAS_WADAH} pb-4`}>
         <form noValidate onSubmit={kirim} className={`${KELAS_KOTAK} p-5 md:p-10`}>
+          {dataBasi && (
+            <div role="alert" className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center">
+              <Ikon nama="peringatan" ukuran={20} className="flex-none" />
+              <span className="flex-1 text-[14px]">
+                <strong>Kontrak ini baru saja diubah orang lain.</strong> Adendum belum tersimpan. Muat data terbaru,
+                periksa lagi isiannya, lalu simpan.
+              </span>
+              <button type="button" onClick={muatDataTerbaru} className={`${KELAS_TOMBOL_KEDUA} flex-none`}>
+                Muat data terbaru
+              </button>
+            </div>
+          )}
           {jumlahGalat > 0 && (
             <div role="alert" className="mb-7 flex gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks">
               <Ikon nama="peringatan" ukuran={20} className="flex-none" />
@@ -298,6 +359,7 @@ function CatatAdendum() {
         judul={`Simpan adendum ke-${ke}?`}
         pesan={`Data "${kontrak.nama}" akan diperbarui seperti di bawah. Pengingat lama diganti dengan jadwal baru.`}
         labelKonfirmasi="Simpan adendum"
+        memproses={menyimpan}
         labelBatal="Periksa lagi"
         onKonfirmasi={simpan}
         onBatal={() => setKonfirmasi(false)}

@@ -47,7 +47,7 @@ function DetailKontrak() {
   const { id } = useParams()
   const navigate = useNavigate()
   const tampilkanToast = useToast()
-  const { kontrak: semua, hapusKontrak, tandaiSelesai, bukaKembaliKontrak, tambahDokumen } = useData()
+  const { kontrak: semua, hapusKontrak, tandaiSelesai, bukaKembaliKontrak, tambahDokumen, tautanDokumen } = useData()
   // Kalau halaman dibuka langsung lewat alamat, tombol Kembali menuju daftar kontrak.
   const kembali = useKembali('/kontrak')
 
@@ -459,7 +459,7 @@ function DetailKontrak() {
                 }}
               />
             </div>
-            <PratinjauDokumen dokumen={dokumenTerpilih} />
+            <PratinjauDokumen dokumen={dokumenTerpilih} ambilTautan={tautanDokumen} />
           </KartuBagian>
         </div>
       </main>
