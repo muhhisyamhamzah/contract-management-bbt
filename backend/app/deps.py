@@ -35,3 +35,10 @@ def akun_masuk(
     if isi.get("sv") != sidik_sandi(akun.password_hash):
         raise _tolak("Kata sandi akun ini sudah diganti. Silakan masuk lagi.")
     return akun
+
+
+def wajib_admin(akun: Akun = Depends(akun_masuk)) -> Akun:
+    """Hanya admin (kelola akun). Pengguna biasa: 403 KHUSUS_ADMIN."""
+    if akun.peran != "admin":
+        raise GalatApi(403, "KHUSUS_ADMIN", "Hanya admin yang bisa mengelola akun.")
+    return akun

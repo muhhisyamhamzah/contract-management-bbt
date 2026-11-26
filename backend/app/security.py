@@ -1,6 +1,7 @@
 """Acak kata sandi (bcrypt) dan token login (JWT). Pola Sismon."""
 import hashlib
 import hmac
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -13,6 +14,14 @@ ALGORITMA = "HS256"
 MIN_PANJANG_SANDI = 8
 # bcrypt hanya menerima sampai 72 byte; bcrypt 5 melempar ValueError bila lebih.
 MAKS_BYTE_SANDI = 72
+
+
+# Kata sandi sementara dari admin: 10 karakter tanpa huruf yang mirip (0/O, 1/l/I). Sama dengan purwarupa.
+HURUF_SANDI_SEMENTARA = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+
+def buat_sandi_sementara() -> str:
+    return "".join(secrets.choice(HURUF_SANDI_SEMENTARA) for _ in range(10))
 
 
 def sandi_terlalu_panjang(sandi: str) -> bool:

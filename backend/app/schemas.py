@@ -63,6 +63,29 @@ class IsianGantiSandi(SkemaDasar):
     sandi_baru: str = Field(min_length=8, max_length=200)
 
 
+# --- Kelola akun (admin, fase 5) ---
+
+
+class IsianAkunBaru(SkemaDasar):
+    """Akun baru dari admin. Teks kosong dan format email dicek di router (pesan sama dengan DialogTambahAkun)."""
+
+    nama: str = Field(max_length=200)
+    email: str = Field(max_length=254)
+    jabatan: str = Field(max_length=200)
+    peran: Literal["pengguna", "admin"]
+    email_notifikasi: str | None = Field(default=None, max_length=254)
+
+
+class HasilAkunBaru(SkemaDasar):
+    akun: AkunKeluar
+    # Hanya muncul sekali di jawaban ini; tidak disimpan dalam bentuk asli.
+    sandi_sementara: str
+
+
+class SandiSementara(SkemaDasar):
+    sandi_sementara: str
+
+
 # --- Kontrak dan dokumen (fase 3A) ---
 
 

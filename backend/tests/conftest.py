@@ -121,6 +121,14 @@ def token_wahyu(buat_akun, klien):
 
 
 @pytest.fixture
+def token_admin(buat_akun, klien):
+    """Header Authorization untuk akun Admin Contoh yang baru dibuat (fase 5)."""
+    buat_akun(nama="Admin Contoh", email="admin.contoh@bbt.go.id", jabatan="Tim IT", peran="admin")
+    r = klien.post("/api/auth/masuk", json={"email": "admin.contoh@bbt.go.id", "sandi": SANDI_CONTOH})
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+@pytest.fixture
 def klien():
     from app.main import app
 
