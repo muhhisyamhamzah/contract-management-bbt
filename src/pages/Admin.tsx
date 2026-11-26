@@ -17,8 +17,9 @@ import KartuSandiSementara from '../components/KartuSandiSementara'
 import RiwayatKontrak from '../components/RiwayatKontrak'
 import { ALASAN_NONAKTIF } from '../lib/akun'
 import { useData, usePengguna } from '../lib/data'
+import { useRiwayat } from '../lib/riwayat'
 import { useJudulHalaman } from '../lib/judulHalaman'
-import { KELAS_ISIAN, KELAS_KOTAK, KELAS_TOMBOL_UTAMA, KELAS_WADAH } from '../lib/tataLetak'
+import { KELAS_ISIAN, KELAS_KOTAK, KELAS_TOMBOL_KEDUA, KELAS_TOMBOL_UTAMA, KELAS_WADAH } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
 import type { Akun } from '../types/kontrak'
 
@@ -39,11 +40,40 @@ const DAFTAR_SARING: { id: SaringAkun; label: string }[] = [
 
 type IsiKartuSandi = { nama: string; email: string; sandi: string; judul: string }
 
+/** Tab riwayat: semua perubahan dari server, terbaru dulu, 50 per halaman. Perubahan akun di daftar akun contoh
+ * belum tercatat di sini sampai fase 5. */
+function RiwayatAdmin() {
+  const { daftar, dimuat, galat, adaLagi, muatLagi } = useRiwayat({ batas: 50 })
+  const [memuat, setMemuat] = useState(false)
+
+  if (galat && !dimuat) return <p role="alert" className="m-0 pt-6 text-hapus-teks">{galat}</p>
+  if (!dimuat) return <p role="status" className="m-0 pt-6 text-teks-lembut">Memuat riwayat…</p>
+  return (
+    <div className="flex flex-col gap-4 pt-6">
+      <RiwayatKontrak daftar={daftar} />
+      {adaLagi && (
+        <button
+          type="button"
+          disabled={memuat}
+          onClick={async () => {
+            setMemuat(true)
+            await muatLagi()
+            setMemuat(false)
+          }}
+          className={`${KELAS_TOMBOL_KEDUA} self-center disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+          {memuat ? 'Memuat…' : 'Muat lebih banyak'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Admin() {
   // Akun yang masuk berasal dari server, daftar akun di sini masih contoh: "diri sendiri" dicocokkan lewat email
   // sampai daftar akun memakai API (fase 5), lalu kembali dicocokkan lewat id.
   const pengguna = usePengguna()
-  const { akun, riwayat, tambahAkun, resetSandi, ubahAktifAkun, hapusAkun } = useData()
+  const { akun, tambahAkun, resetSandi, ubahAktifAkun, hapusAkun } = useData()
   const tampilkanToast = useToast()
 
   const [tab, setTab] = useState<Tab>('akun')
@@ -167,9 +197,7 @@ function Admin() {
               </ul>
             </>
           ) : (
-            <div className="pt-6">
-              <RiwayatKontrak daftar={riwayat} />
-            </div>
+            <RiwayatAdmin />
           )}
         </div>
       </main>

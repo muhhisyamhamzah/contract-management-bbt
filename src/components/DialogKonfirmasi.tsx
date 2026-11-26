@@ -22,6 +22,10 @@ type Props = {
   lebar?: boolean
   /** Tanpa tombol Batal (dialog informasi, misalnya kartu kata sandi sementara). */
   tanpaBatal?: boolean
+  /** Sedang menunggu server: kedua tombol mati, Escape diabaikan, tombol konfirmasi berteks "Menyimpan…". */
+  memproses?: boolean
+  /** Teks tombol konfirmasi selama memproses. Bawaan "Menyimpan…". */
+  labelMemproses?: string
   onKonfirmasi: () => void
   onBatal: () => void
 }
@@ -37,6 +41,8 @@ function DialogKonfirmasi({
   konfirmasiNonaktif = false,
   lebar = false,
   tanpaBatal = false,
+  memproses = false,
+  labelMemproses = 'Menyimpan…',
   onKonfirmasi,
   onBatal,
 }: Props) {
@@ -59,7 +65,7 @@ function DialogKonfirmasi({
       // Escape atau tombol kembali di HP: dianggap Batal.
       onCancel={(event) => {
         event.preventDefault()
-        onBatal()
+        if (!memproses) onBatal()
       }}
       className={`m-auto w-[calc(100%-32px)] rounded-3xl border-none bg-white p-6 text-teks shadow-toast backdrop:bg-galaxy-900/55 ${
         lebar ? 'max-w-[520px]' : 'max-w-[420px]'
@@ -79,7 +85,8 @@ function DialogKonfirmasi({
           <button
             type="button"
             onClick={onBatal}
-            className="h-12 cursor-pointer rounded-full border border-garis-input bg-white font-semibold text-judul"
+            disabled={memproses}
+            className="h-12 cursor-pointer rounded-full border border-garis-input bg-white font-semibold text-judul disabled:cursor-not-allowed disabled:opacity-60"
           >
             {labelBatal}
           </button>
@@ -87,12 +94,13 @@ function DialogKonfirmasi({
         <button
           type="button"
           onClick={onKonfirmasi}
-          disabled={konfirmasiNonaktif}
+          disabled={konfirmasiNonaktif || memproses}
+          aria-busy={memproses}
           className={`h-12 cursor-pointer rounded-full border-none font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
             bahaya ? 'bg-hapus' : 'bg-galaxy-900 hover:bg-aksi'
           }`}
         >
-          {labelKonfirmasi}
+          {memproses ? labelMemproses : labelKonfirmasi}
         </button>
       </div>
     </dialog>

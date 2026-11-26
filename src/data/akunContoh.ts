@@ -1,10 +1,15 @@
-// Akun dan riwayat perubahan contoh selama belum ada backend. Semua nama fiktif dan berisi kata "Contoh".
+// Akun contoh untuk daftar akun di menu Admin sampai fase 5 (riwayat dan kontrak sudah dari server). Semua nama fiktif dan berisi kata "Contoh".
 // Kata sandi ditulis terbuka HANYA untuk demo. Backend nanti menyimpan hash, bukan teks asli.
 
-import type { Akun, CatatanRiwayat } from '../types/kontrak'
+import type { Akun } from '../types/kontrak'
 
 /** Kata sandi semua akun contoh. Ditampilkan di halaman Masuk supaya demo mudah. */
 export const SANDI_CONTOH = 'contoh123'
+
+/** Waktu ISO sekian hari dan jam yang lalu. */
+function lalu(hari: number, jam = 0): string {
+  return new Date(Date.now() - (hari * 24 + jam) * 60 * 60 * 1000).toISOString()
+}
 
 export const akunContoh: Akun[] = [
   {
@@ -60,82 +65,4 @@ export const akunContoh: Akun[] = [
     aktif: true,
     sandi: SANDI_CONTOH,
   },
-]
-
-/** Waktu ISO sekian hari dan jam yang lalu. */
-function lalu(hari: number, jam = 0): string {
-  return new Date(Date.now() - (hari * 24 + jam) * 60 * 60 * 1000).toISOString()
-}
-
-/** Riwayat perubahan contoh, dari yang terbaru. */
-export const riwayatContoh: CatatanRiwayat[] = [
-  {
-    id: 'r1',
-    waktu: lalu(0, 3),
-    oleh: 'Dewi Contoh',
-    aksi: 'ubah',
-    rincian: 'Mengubah ketentuan kontrak "Pengembangan sistem informasi"',
-    kontrakId: '5',
-  },
-  {
-    id: 'r2',
-    waktu: lalu(1, 2),
-    oleh: 'Rizal Contoh',
-    aksi: 'unggah',
-    rincian: 'Mengunggah Adendum 1 Contoh.pdf ke "Pengembangan sistem informasi"',
-    kontrakId: '5',
-  },
-  {
-    id: 'r3',
-    waktu: lalu(3, 5),
-    oleh: 'Admin Contoh',
-    aksi: 'akun',
-    rincian: 'Menonaktifkan akun Sari Contoh. Alasan: Pindah divisi atau unit (Pindah ke Divisi Keuangan Contoh)',
-  },
-  {
-    id: 'r4',
-    waktu: lalu(6, 1),
-    oleh: 'Wahyu Contoh',
-    aksi: 'selesai',
-    rincian: 'Menandai selesai "Penyusunan kajian kelayakan"',
-    kontrakId: '9',
-  },
-  {
-    id: 'r5',
-    waktu: lalu(12, 4),
-    oleh: 'Dewi Contoh',
-    aksi: 'tambah',
-    rincian: 'Menambah kontrak "Kerja sama pengembangan kawasan"',
-    kontrakId: '8',
-  },
-  {
-    id: 'r6',
-    waktu: lalu(20, 2),
-    oleh: 'Rizal Contoh',
-    aksi: 'hapus',
-    rincian: 'Menghapus kontrak "Sewa ruang arsip sementara" (012/BBT/PKS/2025)',
-  },
-  // Riwayat adendum kontrak 3 (fiktif), supaya riwayat per versi dokumen terlihat di halaman Detail.
-  ...[
-    [20, 5, 'akhir kontrak menjadi 18 hari lagi, nilai Rp 1.100.000.000 menjadi Rp 1.200.000.000'],
-    [90, 4, 'nilai Rp 1.000.000.000 menjadi Rp 1.100.000.000, jaminan dihapus'],
-    [150, 3, 'nilai Rp 900.000.000 menjadi Rp 1.000.000.000'],
-    [210, 2, 'nilai Rp 800.000.000 menjadi Rp 900.000.000, tambahan jaminan'],
-    [280, 1, 'nilai Rp 700.000.000 menjadi Rp 800.000.000'],
-  ].map(([hari, ke, isi]): CatatanRiwayat => ({
-    id: `r-3-adendum-${ke}`,
-    waktu: lalu(hari as number, 2),
-    oleh: 'Dewi Contoh',
-    aksi: 'ubah',
-    rincian: `Mencatat adendum ke-${ke} "Kerja sama pemanfaatan lahan": ${isi}`,
-    kontrakId: '3',
-  })),
-  {
-    id: 'r-3-tambah',
-    waktu: lalu(348, 3),
-    oleh: 'Wahyu Contoh',
-    aksi: 'tambah',
-    rincian: 'Menambah kontrak "Kerja sama pemanfaatan lahan"',
-    kontrakId: '3',
-  }
 ]

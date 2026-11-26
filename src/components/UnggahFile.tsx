@@ -24,7 +24,8 @@ function UnggahFile({ id, file, namaLama, onPilih, galat, labelFile = 'PKS' }: P
 
   function terima(berkas: File | undefined) {
     if (!berkas) return
-    onPilih({ nama: berkas.name, ukuran: berkas.size, url: URL.createObjectURL(berkas) })
+    // File aslinya disimpan untuk diunggah ke server saat form disimpan.
+    onPilih({ nama: berkas.name, ukuran: berkas.size, berkas })
   }
 
   function saatLepas(event: DragEvent) {

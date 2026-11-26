@@ -26,6 +26,7 @@ import KepalaHalaman from '../components/KepalaHalaman'
 import MenuDropdown from '../components/MenuDropdown'
 import PanelFilterKontrak from '../components/PanelFilterKontrak'
 import PenomoranHalaman from '../components/PenomoranHalaman'
+import { pesanGalat, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import {
   bacaFilter,
@@ -61,6 +62,7 @@ const JUDUL_KOLOM: { label: string; kelas?: string }[] = [
 function Kontrak() {
   const [unduhExcel, setUnduhExcel] = useState(false)
   const [akanDihapus, setAkanDihapus] = useState<DataKontrak | null>(null)
+  const [menghapus, setMenghapus] = useState(false)
   useJudulHalaman('Kontrak')
   const { kontrak, hapusKontrak } = useData()
   const tampilkanToast = useToast()
@@ -174,11 +176,18 @@ function Kontrak() {
     return f === 'semua' ? 'Semua' : TAMPILAN_STATUS[f].label
   }
 
-  function hapus() {
-    if (!akanDihapus) return
-    hapusKontrak(akanDihapus.id)
-    setAkanDihapus(null)
-    tampilkanToast('Kontrak dihapus.')
+  async function hapus() {
+    if (!akanDihapus || menghapus) return
+    setMenghapus(true)
+    try {
+      await hapusKontrak(akanDihapus.id)
+      setAkanDihapus(null)
+      tampilkanToast('Kontrak dihapus.')
+    } catch (e) {
+      if (!sesiBerganti(e)) tampilkanToast(pesanGalat(e))
+    } finally {
+      setMenghapus(false)
+    }
   }
 
   const adaFilterLain = filter !== 'semua' || chipAktif.length > 0
@@ -409,6 +418,8 @@ function Kontrak() {
         }
         labelKonfirmasi="Hapus permanen"
         bahaya
+        memproses={menghapus}
+        labelMemproses="Menghapus…"
         onKonfirmasi={hapus}
         onBatal={() => setAkanDihapus(null)}
       />

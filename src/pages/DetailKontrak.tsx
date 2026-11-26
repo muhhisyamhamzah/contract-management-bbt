@@ -20,7 +20,10 @@ import PratinjauDokumen from '../components/PratinjauDokumen'
 import MenuDropdown from '../components/MenuDropdown'
 import DialogUnduhExcel from '../components/DialogUnduhExcel'
 import RiwayatKontrak from '../components/RiwayatKontrak'
+import { pesanGalat, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
+import { buatKunci } from '../lib/kontrakApi'
+import { useRiwayat } from '../lib/riwayat'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat } from '../lib/format'
 import { useKembali } from '../lib/navigasi'
@@ -44,7 +47,7 @@ function DetailKontrak() {
   const { id } = useParams()
   const navigate = useNavigate()
   const tampilkanToast = useToast()
-  const { kontrak: semua, riwayat, hapusKontrak, tandaiSelesai, bukaKembaliKontrak, tambahDokumen } = useData()
+  const { kontrak: semua, hapusKontrak, tandaiSelesai, bukaKembaliKontrak, tambahDokumen } = useData()
   // Kalau halaman dibuka langsung lewat alamat, tombol Kembali menuju daftar kontrak.
   const kembali = useKembali('/kontrak')
 
@@ -55,6 +58,11 @@ function DetailKontrak() {
   const [keteranganSelesai, setKeteranganSelesai] = useState('')
   // Dokumen yang sedang dipratinjau. Kosong berarti dokumen pertama (biasanya PKS utama).
   const [dokumenDilihat, setDokumenDilihat] = useState<string | null>(null)
+  // Aksi yang sedang menunggu server, supaya tombol dialognya mati dan tidak terkirim dua kali.
+  const [memproses, setMemproses] = useState<'hapus' | 'selesai' | 'buka' | null>(null)
+  const [mengunggah, setMengunggah] = useState(false)
+  // Riwayat kontrak ini dari server (dipanggil sebelum pemeriksaan "tidak ditemukan", aturan hooks React).
+  const { daftar: riwayatKontrak } = useRiwayat({ kontrakId: id, batas: 100 })
 
   const kontrak = semua.find((k) => k.id === id)
   useJudulHalaman(kontrak ? kontrak.nama : 'Kontrak tidak ditemukan')
@@ -103,7 +111,6 @@ function DetailKontrak() {
   const kalimatSisa = status === 'lewat' ? teksSisaHari(kontrak).toLowerCase() : `habis ${teksJarakHari(kontrak.tanggalBerakhir)}`
   // Tandai selesai mengubah status adendum yang belum diputuskan / sedang diproses menjadi "Tidak diperpanjang".
   const selesaiMengubahAdendum = kontrak.perpanjangan === 'belum' || kontrak.perpanjangan === 'proses'
-  const riwayatKontrak = riwayat.filter((r) => r.kontrakId === kontrak.id)
   const jumlahAdendum = kontrak.dokumen.filter((d) => d.jenis === 'Adendum').length
 
   const pengingat = jadwalPengingat(kontrak.tanggalBerakhir)
@@ -171,12 +178,27 @@ function DetailKontrak() {
     : []
   const riwayatSesudahVersi = banding ? riwayatKontrak.filter((r) => !riwayatSampaiVersi.includes(r)) : []
 
+  /** Menjalankan aksi ke server; galat ditampilkan sebagai toast, tombol dialog mati selama menunggu. */
+  async function jalankan(aksi: 'hapus' | 'selesai' | 'buka', kerja: () => Promise<unknown>, berhasil: () => void) {
+    setMemproses(aksi)
+    try {
+      await kerja()
+      berhasil()
+    } catch (e) {
+      if (!sesiBerganti(e)) tampilkanToast(pesanGalat(e))
+    } finally {
+      setMemproses(null)
+    }
+  }
+
   function hapus() {
     if (!kontrak) return
-    setKonfirmasiHapus(false)
-    hapusKontrak(kontrak.id)
-    tampilkanToast('Kontrak dihapus.')
-    navigate('/kontrak', { replace: true })
+    const idKontrak = kontrak.id
+    jalankan('hapus', () => hapusKontrak(idKontrak), () => {
+      setKonfirmasiHapus(false)
+      tampilkanToast('Kontrak dihapus.')
+      navigate('/kontrak', { replace: true })
+    })
   }
 
   return (
@@ -422,9 +444,18 @@ function DetailKontrak() {
                 daftar={kontrak.dokumen}
                 terpilihId={dokumenTerpilih?.id}
                 onPilih={setDokumenDilihat}
-                onUnggah={(dokumen) => {
-                  tambahDokumen(kontrak.id, dokumen)
-                  setDokumenDilihat(dokumen.id)
+                mengunggah={mengunggah}
+                onUnggah={async (file, jenis) => {
+                  setMengunggah(true)
+                  try {
+                    const dokumen = await tambahDokumen(kontrak.id, file, jenis, buatKunci())
+                    setDokumenDilihat(dokumen.id)
+                    tampilkanToast(`${dokumen.nama} terunggah.`)
+                  } catch (e) {
+                    if (!sesiBerganti(e)) tampilkanToast(pesanGalatUnggah(e))
+                  } finally {
+                    setMengunggah(false)
+                  }
                 }}
               />
             </div>
@@ -441,11 +472,13 @@ function DetailKontrak() {
         } Kalau salah tutup, kontrak bisa dibuka kembali.`}
         labelKonfirmasi="Tandai selesai"
         konfirmasiNonaktif={!keteranganSelesai.trim()}
-        onKonfirmasi={() => {
-          tandaiSelesai(kontrak.id, keteranganSelesai.trim())
-          setKonfirmasiSelesai(false)
-          tampilkanToast('Kontrak ditandai selesai.')
-        }}
+        memproses={memproses === 'selesai'}
+        onKonfirmasi={() =>
+          jalankan('selesai', () => tandaiSelesai(kontrak.id, keteranganSelesai.trim()), () => {
+            setKonfirmasiSelesai(false)
+            tampilkanToast('Kontrak ditandai selesai.')
+          })
+        }
         onBatal={() => setKonfirmasiSelesai(false)}
       >
         <label htmlFor="isian-keterangan-selesai" className="text-[13px] font-semibold text-judul">
@@ -475,11 +508,14 @@ function DetailKontrak() {
           kontrak.perpanjangan === 'tidak' ? ' Status adendum kembali menjadi "Belum diproses".' : ''
         } Langkah ini dicatat di riwayat.`}
         labelKonfirmasi="Buka kembali"
-        onKonfirmasi={() => {
-          bukaKembaliKontrak(kontrak.id)
-          setKonfirmasiBuka(false)
-          tampilkanToast('Kontrak dibuka kembali.')
-        }}
+        memproses={memproses === 'buka'}
+        labelMemproses="Memproses…"
+        onKonfirmasi={() =>
+          jalankan('buka', () => bukaKembaliKontrak(kontrak.id), () => {
+            setKonfirmasiBuka(false)
+            tampilkanToast('Kontrak dibuka kembali.')
+          })
+        }
         onBatal={() => setKonfirmasiBuka(false)}
       />
 
@@ -488,6 +524,8 @@ function DetailKontrak() {
         judul="Hapus kontrak ini?"
         pesan={`"${kontrak.nama}" (${kontrak.nomorPks}) beserta semua dokumennya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan, tapi tetap tercatat di riwayat perubahan.`}
         labelKonfirmasi="Hapus permanen"
+        memproses={memproses === 'hapus'}
+        labelMemproses="Menghapus…"
         bahaya
         onKonfirmasi={hapus}
         onBatal={() => setKonfirmasiHapus(false)}

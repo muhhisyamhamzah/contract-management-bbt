@@ -7,10 +7,10 @@ import { Suspense, useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useData } from '../lib/data'
 import Mozaik from './Mozaik'
-import { KELAS_WADAH } from '../lib/tataLetak'
+import { KELAS_TOMBOL_KEDUA, KELAS_WADAH } from '../lib/tataLetak'
 
 function TataLetakWebsite() {
-  const { pengguna, sesiDimuat } = useData()
+  const { pengguna, sesiDimuat, kontrakDimuat, galatKontrak, muatUlangKontrak } = useData()
   const location = useLocation()
 
   // Pindah halaman: mulai dari atas, atau langsung ke bagian yang dituju (misalnya #ketentuan).
@@ -66,7 +66,21 @@ function TataLetakWebsite() {
             </p>
           }
         >
-          <Outlet />
+          {kontrakDimuat ? (
+            <Outlet />
+          ) : galatKontrak ? (
+            // Daftar kontrak gagal dimuat (server mati atau lambat): jangan tampilkan "Kontrak tidak ditemukan".
+            <div role="alert" className={`${KELAS_WADAH} flex flex-col items-center gap-4 py-24 text-center`}>
+              <p className="m-0 max-w-[520px] font-semibold text-hapus-teks">{galatKontrak}</p>
+              <button type="button" onClick={() => void muatUlangKontrak()} className={KELAS_TOMBOL_KEDUA}>
+                Coba lagi
+              </button>
+            </div>
+          ) : (
+            <p role="status" className={`${KELAS_WADAH} m-0 py-24 text-center text-teks-lembut`}>
+              Memuat data kontrak…
+            </p>
+          )}
         </Suspense>
       </div>
 

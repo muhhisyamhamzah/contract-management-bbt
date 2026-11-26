@@ -20,7 +20,9 @@ import IsianForm from '../components/IsianForm'
 import KeadaanKosong from '../components/KeadaanKosong'
 import UnggahFile from '../components/UnggahFile'
 import PilihanPerpanjangan from '../components/PilihanPerpanjangan'
+import { pesanGalatUnggah } from '../lib/api'
 import { useData } from '../lib/data'
+import { adaUbahan, buatKunci, isianBaru, ubahanKontrak } from '../lib/kontrakApi'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat } from '../lib/format'
 import {
@@ -28,7 +30,6 @@ import {
   dariKontrak,
   denganTitikRibuan,
   hanyaAngka,
-  keKontrak,
   periksaForm,
   URUTAN_KOLOM,
   type DataFormKontrak,
@@ -42,7 +43,7 @@ function FormKontrak() {
   const { id } = useParams()
   const navigate = useNavigate()
   const tampilkanToast = useToast()
-  const { kontrak: semua, simpanKontrak } = useData()
+  const { kontrak: semua, tambahKontrak, ubahKontrak, gantiPks } = useData()
   const lama = id ? semua.find((k) => k.id === id) : undefined
   const modeUbah = Boolean(id)
   const kembali = useKembali(modeUbah && id ? `/kontrak/${id}` : '/')
@@ -100,9 +101,24 @@ function FormKontrak() {
     setKonfirmasi(true)
   }
 
-  function simpan() {
-    const idKontrak = lama?.id ?? `k-${Date.now()}`
-    simpanKontrak(keKontrak(data, idKontrak, lama), !lama)
+  // Sementara (Task 3): alur lengkap dengan galat per kotak dan Idempotency-Key dirapikan di Task 4.
+  async function simpan() {
+    let idKontrak = lama?.id ?? ''
+    try {
+      if (!lama) {
+        if (!data.filePks?.berkas) return
+        idKontrak = (await tambahKontrak(isianBaru(data), data.filePks.berkas, buatKunci())).id
+      } else if (data.filePks?.berkas) {
+        await gantiPks(lama.id, ubahanKontrak(lama, data), data.filePks.berkas)
+      } else {
+        const ubahan = ubahanKontrak(lama, data)
+        if (adaUbahan(ubahan)) await ubahKontrak(lama.id, ubahan)
+      }
+    } catch (e) {
+      setKonfirmasi(false)
+      tampilkanToast(pesanGalatUnggah(e))
+      return
+    }
     setKonfirmasi(false)
     tampilkanToast(modeUbah ? 'Perubahan kontrak tersimpan.' : 'Kontrak tersimpan.')
     navigate(`/kontrak/${idKontrak}`, { replace: true })

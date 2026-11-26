@@ -1,13 +1,14 @@
 // Jalur untuk membaca dan mengubah data (kontrak, akun, riwayat, sesi masuk) dari halaman mana pun.
 // Isinya disediakan oleh src/components/PenyediaData.tsx.
 // Masuk, sesi, profil, dan ganti kata sandi sudah lewat backend (fase 2, 25 Nov 2026).
-// Kontrak, daftar akun di Admin, dan riwayat masih data contoh di memori browser sampai fase 3 dan 5.
+// Kontrak, dokumen, dan riwayat juga lewat backend (fase 3B). Daftar akun di Admin masih data contoh sampai fase 5.
 //
 // Cara pakai di komponen:
 //   const { kontrak, simpanKontrak } = useData()
 
 import { createContext, useContext } from 'react'
-import type { Akun, CatatanNonaktif, CatatanRiwayat, Dokumen, Kontrak } from '../types/kontrak'
+import type { Akun, CatatanNonaktif, Dokumen, JenisDokumen, Kontrak } from '../types/kontrak'
+import type { IsianAdendumApi, IsianKontrakApi, UbahanKontrak } from './kontrakApi'
 
 /** Batas percobaan masuk sebelum akun dikunci sementara. Sama dengan backend `batas_masuk.MAKS_PERCOBAAN_MASUK`. */
 export const MAKS_PERCOBAAN_MASUK = 5
@@ -20,15 +21,6 @@ export type HasilMasuk =
   /** Server tidak bisa dihubungi atau menjawab galat lain. `pesan` boleh langsung ditampilkan. */
   | { berhasil: false; alasan: 'galat'; pesan: string }
 
-export type IsiAdendum = {
-  /** File adendum. Id dokumen dibuat oleh penyedia data. */
-  dokumen: Omit<Dokumen, 'id'>
-  /** Akhir kontrak yang baru, format YYYY-MM-DD. */
-  tanggalBerakhir: string
-  /** Nilai kontrak setelah adendum (sama dengan sebelumnya kalau tidak berubah). */
-  nilai: number
-}
-
 export type IsianAkunBaru = Pick<Akun, 'nama' | 'email' | 'jabatan' | 'peran' | 'emailNotifikasi'>
 
 /** Data diri yang boleh diubah pemilik akun di halaman Profil. Email kantor dan peran hanya diubah admin. */
@@ -38,9 +30,17 @@ export type IsianProfil = Pick<Akun, 'nama' | 'jabatan'>
 export const MIN_PANJANG_SANDI = 8
 
 export type NilaiData = {
+  /** Daftar kontrak dari server (GET /api/kontrak), urut tanggal berakhir. Kosong sebelum masuk. */
   kontrak: Kontrak[]
+  /** true setelah daftar kontrak pertama kali termuat. */
+  kontrakDimuat: boolean
+  /** Pesan galat saat daftar kontrak gagal dimuat, atau ''. */
+  galatKontrak: string
+  muatUlangKontrak: () => Promise<void>
+  /** Naik setiap perubahan berhasil; useRiwayat memuat ulang riwayat saat nilai ini berubah. */
+  nomorPerubahan: number
+  /** Daftar akun di menu Admin. Masih data contoh sampai fase 5. */
   akun: Akun[]
-  riwayat: CatatanRiwayat[]
   /** Akun yang sedang masuk, atau null kalau belum masuk. */
   pengguna: Akun | null
   /** false selama sesi dari token tersimpan sedang diperiksa ke server (GET /api/auth/saya). */
@@ -51,27 +51,32 @@ export type NilaiData = {
   masuk: (email: string, sandi: string) => Promise<HasilMasuk>
   keluar: () => void
 
-  /** Menambah (baru = true) atau mengubah kontrak. */
-  simpanKontrak: (kontrak: Kontrak, baru: boolean) => void
-  /** Menghapus kontrak secara permanen. Penghapusan dicatat di riwayat. */
-  hapusKontrak: (id: string) => void
+  // Semua perubahan kontrak lewat server dan melempar GalatApi kalau gagal. 409 DATA_SUDAH_BERUBAH dan 404 memuat
+  // ulang daftar kontrak lebih dulu, supaya layar menampilkan data terbaru.
+  /** Kontrak baru dengan file PKS (wajib). `kunci` = Idempotency-Key, sekali per pengiriman form. */
+  tambahKontrak: (isi: IsianKontrakApi, filePks: File, kunci: string) => Promise<Kontrak>
+  /** Ubah kontrak tanpa file baru (field yang berubah saja, dengan revisi). */
+  ubahKontrak: (id: string, ubahan: UbahanKontrak) => Promise<Kontrak>
+  /** Ubah kontrak dengan PKS pengganti. PKS lama tetap tersimpan sebagai versi sebelumnya. */
+  gantiPks: (id: string, ubahan: UbahanKontrak, filePks: File) => Promise<Kontrak>
+  /** Menghapus kontrak secara permanen. Penghapusan dicatat di riwayat oleh server. */
+  hapusKontrak: (id: string) => Promise<void>
   /**
    * Menandai kontrak selesai. Status adendum yang belum diputuskan atau sedang diproses ikut menjadi
-   * "Tidak diperpanjang", supaya catatan tidak bertentangan (impeccable harden, 19 Nov 2026).
+   * "Tidak diperpanjang" (diatur server).
    */
-  tandaiSelesai: (id: string, keterangan: string) => void
+  tandaiSelesai: (id: string, keterangan: string) => Promise<Kontrak>
+  /** Membuka kembali kontrak yang sudah ditandai selesai. "Tidak diperpanjang" kembali menjadi "Belum diproses". */
+  bukaKembaliKontrak: (id: string) => Promise<Kontrak>
+  /** Unggah dokumen di Detail. PKS dan adendum menjadi versi baru dengan data yang sama. */
+  tambahDokumen: (kontrakId: string, file: File, jenis: JenisDokumen, kunci: string) => Promise<Dokumen>
   /**
-   * Membuka kembali kontrak yang sudah ditandai selesai (misalnya salah tutup). Pengingat berjalan lagi;
-   * status "Tidak diperpanjang" kembali menjadi "Belum diproses". Dicatat di riwayat.
+   * Adendum perpanjangan dalam satu langkah: file adendum masuk ke daftar dokumen, tanggal akhir dan nilai diganti,
+   * perpanjangan menjadi "Sudah diperpanjang", dan riwayat dicatat (semua oleh server).
    */
-  bukaKembaliKontrak: (id: string) => void
-  tambahDokumen: (kontrakId: string, dokumen: Dokumen) => void
-  /**
-   * Mencatat adendum perpanjangan dalam satu langkah: file adendum masuk ke daftar dokumen,
-   * tanggal akhir dan nilai diganti, perpanjangan menjadi "Sudah diperpanjang", dan riwayat dicatat.
-   * Pengingat ikut pindah karena dihitung dari tanggal akhir.
-   */
-  catatAdendum: (kontrakId: string, isi: IsiAdendum) => void
+  catatAdendum: (kontrakId: string, isi: IsianAdendumApi, file: File, kunci: string) => Promise<Kontrak>
+  /** Tautan file bertanda tangan (berlaku 10 menit). Minta baru setiap kali membuka atau mengunduh. */
+  tautanDokumen: (dokumenId: string, unduh: boolean) => Promise<string>
 
   /** Membuat akun baru. Mengembalikan kata sandi sementara. */
   tambahAkun: (isi: IsianAkunBaru) => string
@@ -81,7 +86,7 @@ export type NilaiData = {
   ubahAktifAkun: (akunId: string, aktif: boolean, alasan?: Pick<CatatanNonaktif, 'alasan' | 'keterangan'>) => void
   /**
    * Menghapus akun secara permanen. HANYA untuk akun yang sudah nonaktif (Hisyam 19 Nov 2026).
-   * Riwayat perubahan menyimpan nama sebagai teks, jadi jejak "siapa mengubah apa" tetap terbaca.
+   * Masih data contoh sampai fase 5 (tidak dicatat di riwayat server).
    */
   hapusAkun: (akunId: string) => void
   /** Mengganti email penerima pengingat (kosong = email kantor). Bisa oleh pemilik akun atau admin. Dicatat di riwayat. */

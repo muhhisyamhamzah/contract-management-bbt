@@ -28,6 +28,7 @@ import {
   pengingatBulanIni,
 } from '../lib/beranda'
 import { useData, usePengguna } from '../lib/data'
+import { useRiwayat } from '../lib/riwayat'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { urutkanPalingCepatHabis } from '../lib/daftarKontrak'
 import { formatRupiahSingkat, formatTanggalHariIni } from '../lib/format'
@@ -42,7 +43,8 @@ import { KELAS_KOTAK, KELAS_TAUTAN_AKSI, KELAS_TOMBOL_UTAMA, KELAS_WADAH } from 
 const KELAS_PENEKANAN = 'font-judul font-normal tracking-[-0.01em] text-galaxy-900'
 
 function Beranda() {
-  const { kontrak, riwayat } = useData()
+  const { kontrak } = useData()
+  const aktivitas = useRiwayat({ batas: 20 })
   const pengguna = usePengguna()
   const navigate = useNavigate()
   const [kataKunci, setKataKunci] = useState('')
@@ -146,7 +148,13 @@ function Beranda() {
                 ) : undefined
               }
             >
-              <RiwayatKontrak daftar={aktivitasTerakhir(riwayat)} pesanKosong="Belum ada perubahan kontrak." />
+              {aktivitas.dimuat ? (
+                <RiwayatKontrak daftar={aktivitasTerakhir(aktivitas.daftar)} pesanKosong="Belum ada perubahan kontrak." />
+              ) : (
+                <p role="status" className="m-0 py-4 text-center text-teks-lembut">
+                  {aktivitas.galat || 'Memuat aktivitas…'}
+                </p>
+              )}
             </KartuBagian>
           </div>
 

@@ -1,20 +1,21 @@
 // Dokumen kontrak di Detail: daftar pilihan (dropdown) bernomor dari dokumen paling lama ke paling baru,
 // misalnya 1. PKS awal, 2. Adendum 1, ... 6. Adendum 5 (Hisyam 18 Nov 2026), ditambah tombol unggah.
 // Memilih dokumen menampilkannya di pratinjau. PKS lama tidak pernah dihapus, jadi riwayatnya tetap ada.
-// Semua jenis file boleh diunggah. Belum ada backend: file yang diunggah di sesi ini disimpan
-// sebagai alamat sementara browser (bisa dipratinjau dan diunduh); dokumen contoh tidak punya file.
+// Semua jenis file boleh diunggah. File dikirim ke server (fase 3B); jenisnya masih ditebak dari nama file.
 
 import { useId, useRef } from 'react'
 import { urutkanDokumen } from '../lib/daftarKontrak'
-import { formatTanggalSingkat, hariIniTeks } from '../lib/format'
+import { formatTanggalSingkat } from '../lib/format'
 import { KELAS_ISIAN, KELAS_TAUTAN_AKSI } from '../lib/tataLetak'
-import { useToast } from '../lib/toast'
 import type { Dokumen, JenisDokumen } from '../types/kontrak'
 import Ikon from './Ikon'
 
 type Props = {
   daftar: Dokumen[]
-  onUnggah: (dokumen: Dokumen) => void
+  /** Mengunggah file ke server. Toast berhasil/galat diurus pemanggil setelah server menjawab. */
+  onUnggah: (file: File, jenis: JenisDokumen) => Promise<void>
+  /** Sedang mengunggah: tombol unggah mati. */
+  mengunggah: boolean
   /** Dipanggil saat dokumen lain dipilih untuk dipratinjau. */
   onPilih: (id: string) => void
   /** Dokumen yang sedang dipratinjau. */
@@ -35,23 +36,14 @@ function tebakJenis(nama: string): JenisDokumen {
   return 'Lainnya'
 }
 
-function DaftarDokumen({ daftar, onUnggah, onPilih, terpilihId }: Props) {
-  const tampilkanToast = useToast()
+function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Props) {
   const urut = urutkanDokumen(daftar)
   const masukanFile = useRef<HTMLInputElement>(null)
   const id = useId()
 
   function pilihFile(file: File | undefined) {
     if (!file) return
-    onUnggah({
-      id: `d-${Date.now()}`,
-      nama: file.name,
-      jenis: tebakJenis(file.name),
-      ukuran: file.size,
-      tanggal: hariIniTeks(),
-      url: URL.createObjectURL(file),
-    })
-    tampilkanToast(`${file.name} terunggah.`)
+    void onUnggah(file, tebakJenis(file.name))
   }
 
   return (
@@ -92,8 +84,14 @@ function DaftarDokumen({ daftar, onUnggah, onPilih, terpilihId }: Props) {
             e.target.value = ''
           }}
         />
-        <button type="button" onClick={() => masukanFile.current?.click()} className={KELAS_TAUTAN_AKSI}>
-          <Ikon nama="unggah" ukuran={16} tebal={2.5} /> Unggah file tambahan (adendum, BAST)
+        <button
+          type="button"
+          disabled={mengunggah}
+          aria-busy={mengunggah}
+          onClick={() => masukanFile.current?.click()}
+          className={`${KELAS_TAUTAN_AKSI} disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+          <Ikon nama="unggah" ukuran={16} tebal={2.5} /> {mengunggah ? 'Mengunggah…' : 'Unggah file tambahan (adendum, BAST)'}
         </button>
       </div>
     </div>

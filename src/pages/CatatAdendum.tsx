@@ -20,7 +20,9 @@ import KeadaanKosong from '../components/KeadaanKosong'
 import KepalaHalaman from '../components/KepalaHalaman'
 import TabelBanding from '../components/TabelBanding'
 import UnggahFile from '../components/UnggahFile'
+import { pesanGalatUnggah } from '../lib/api'
 import { useData } from '../lib/data'
+import { buatKunci } from '../lib/kontrakApi'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat, geserTanggal, hariIniTeks } from '../lib/format'
 import { denganTitikRibuan, hanyaAngka, type FileDipilih } from '../lib/formKontrak'
@@ -116,19 +118,21 @@ function CatatAdendum() {
     setKonfirmasi(true)
   }
 
-  function simpan() {
-    if (!kontrak || !isian.file) return
-    catatAdendum(kontrak.id, {
-      dokumen: {
-        nama: isian.file.nama,
-        jenis: 'Adendum',
-        ukuran: isian.file.ukuran,
-        tanggal: isian.tanggalAdendum,
-        url: isian.file.url,
-      },
+  async function simpan() {
+    if (!kontrak || !isian.file?.berkas) return
+    const isi = {
+      revisi: kontrak.revisi,
+      tanggalAdendum: isian.tanggalAdendum,
       tanggalBerakhir: isian.tanggalBerakhir,
       nilai: Number(isian.nilai),
-    })
+    }
+    try {
+      await catatAdendum(kontrak.id, isi, isian.file.berkas, buatKunci())
+    } catch (e) {
+      setKonfirmasi(false)
+      tampilkanToast(pesanGalatUnggah(e))
+      return
+    }
     setKonfirmasi(false)
     tampilkanToast('Adendum tersimpan.')
     navigate(`/kontrak/${kontrak.id}`, { replace: true })
