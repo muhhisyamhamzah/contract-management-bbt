@@ -310,7 +310,9 @@ ASAL_FRONTEND=https://...   # CORS
    data contoh di memori sampai langkah 3 dan 5.
 3. Kontrak: GET, POST, PATCH, DELETE, selesai, buka kembali, riwayat. Frontend: Beranda, Kontrak, Detail, form.
    **Backend sudah (25 Nov 2026, rencana 3A)**, termasuk dokumen, adendum, versi, dan Idempotency-Key dari langkah 4,
-   dengan file di disk server (keputusan Hisyam). Frontend menyusul di rencana 3B.
+   dengan file di disk server (keputusan Hisyam). **Frontend sudah (26 Nov 2026, rencana 3B)**: Beranda, Kontrak,
+   Detail, form, dan Catat adendum memakai API ini. Yang masih contoh di website: daftar akun Admin (fase 5),
+   notifikasi dibaca (fase 6), dan email pengingat.
 4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi. Sisa: pindah penyimpanan dari disk ke R2.
 5. Akun (admin) dan Profil.
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email.

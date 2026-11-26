@@ -87,7 +87,7 @@ function TataLetakWebsite() {
       <footer className={`${KELAS_WADAH} mt-auto pt-10`}>
         <div className="flex flex-wrap justify-between gap-2 border-t border-garis-lembut py-7 text-[12px] text-teks-lembut">
           <span>Contract Management, Badan Bank Tanah</span>
-          <span>Versi 0.3. Masuk lewat server; data kontrak masih contoh.</span>
+          <span>Versi 0.4. Data kontrak dari server.</span>
         </div>
       </footer>
     </div>
