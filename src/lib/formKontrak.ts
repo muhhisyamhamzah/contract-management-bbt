@@ -1,12 +1,9 @@
 // Data, validasi, dan konversi form Tambah / Ubah kontrak (satu halaman).
 // Dipisah dari tampilan supaya mudah diuji dan sama persis untuk form tambah dan ubah.
 
-import type { Dokumen, KetentuanKontrak, Kontrak, Perpanjangan } from '../types/kontrak'
+import type { KetentuanKontrak, Kontrak, Perpanjangan } from '../types/kontrak'
 import { urutkanDokumen } from './daftarKontrak'
-import { ambilVersi, simpanVersiBerlaku } from './versiKontrak'
-import { hariIniTeks } from './format'
 
-/** File PKS yang dipilih di form (semua jenis file boleh). `url` = alamat sementara browser untuk pratinjau (purwarupa). */
 /** File yang dipilih di form. `berkas` adalah file aslinya, yang diunggah ke server. */
 export type FileDipilih = { nama: string; ukuran: number; berkas?: File; url?: string }
 
@@ -138,48 +135,3 @@ export function dariKontrak(kontrak: Kontrak): DataFormKontrak {
   }
 }
 
-/** Mengubah isi form menjadi data kontrak. `lama` diisi saat mengubah kontrak yang sudah ada. */
-export function keKontrak(data: DataFormKontrak, id: string, lama?: Kontrak): Kontrak {
-  // Kalau PKS berganti, versi yang sedang berlaku menyimpan datanya dulu (lihat src/lib/versiKontrak.ts).
-  let dokumen: Dokumen[] = lama ? (data.filePks ? simpanVersiBerlaku(lama) : lama.dokumen) : []
-  if (data.filePks) {
-    const pksBaru: Dokumen = {
-      id: `${id}-pks-${Date.now()}`,
-      nama: data.filePks.nama,
-      jenis: 'PKS utama',
-      ukuran: data.filePks.ukuran,
-      tanggal: hariIniTeks(),
-      url: data.filePks.url,
-    }
-    // PKS lama TIDAK dihapus: tetap ada di daftar dokumen sebagai riwayat (PKS awal, adendum, PKS baru).
-    dokumen = [...dokumen, pksBaru]
-  }
-
-  const hasil: Kontrak = {
-    id,
-    nama: data.nama.trim(),
-    penyedia: data.penyedia.trim(),
-    nomorPks: data.nomorPks.trim(),
-    tanggalPks: data.tanggalPks,
-    tanggalMulai: data.tanggalMulai,
-    tanggalBerakhir: data.tanggalBerakhir,
-    nilai: Number(data.nilai),
-    ketentuan: {
-      pengakhiran: data.ketentuan.pengakhiran.trim(),
-      denda: data.ketentuan.denda.trim(),
-      jaminan: data.ketentuan.jaminan.trim(),
-      keterangan: data.ketentuan.keterangan.trim(),
-    },
-    perpanjangan: data.perpanjangan,
-    dokumen,
-    ditandaiSelesai: lama?.ditandaiSelesai ?? false,
-    keteranganSelesai: lama?.keteranganSelesai ?? '',
-    revisi: lama?.revisi ?? 1,
-  }
-  // PKS baru menyimpan data kontrak yang berlaku sejak PKS itu (versi).
-  if (data.filePks) {
-    const idPks = dokumen.at(-1)?.id
-    hasil.dokumen = dokumen.map((d) => (d.id === idPks ? { ...d, versi: ambilVersi(hasil) } : d))
-  }
-  return hasil
-}

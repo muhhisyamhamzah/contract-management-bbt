@@ -9,7 +9,7 @@
 // Perpanjangan lewat adendum sebaiknya dicatat di halaman Catat adendum (/kontrak/:id/adendum), supaya file,
 // tanggal akhir, dan status berubah bersama. Form ini mengingatkan hal itu saat "Sudah diperpanjang" dipilih.
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { KetentuanKontrak } from '../types/kontrak'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BagianForm from '../components/BagianForm'
@@ -20,7 +20,7 @@ import IsianForm from '../components/IsianForm'
 import KeadaanKosong from '../components/KeadaanKosong'
 import UnggahFile from '../components/UnggahFile'
 import PilihanPerpanjangan from '../components/PilihanPerpanjangan'
-import { pesanGalatUnggah } from '../lib/api'
+import { GalatApi, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import { adaUbahan, buatKunci, isianBaru, ubahanKontrak } from '../lib/kontrakApi'
 import { useJudulHalaman } from '../lib/judulHalaman'
@@ -33,6 +33,8 @@ import {
   periksaForm,
   URUTAN_KOLOM,
   type DataFormKontrak,
+  type GalatForm,
+  type KolomForm,
 } from '../lib/formKontrak'
 import { useKembali } from '../lib/navigasi'
 import { jadwalPengingat, LABEL_KETENTUAN, STATUS_PERPANJANGAN } from '../lib/status'
@@ -54,6 +56,13 @@ function FormKontrak() {
   // Kesalahan baru ditampilkan setelah pengguna mencoba menyimpan, lalu ikut diperbarui saat mengetik.
   const [sudahDicoba, setSudahDicoba] = useState(false)
   const [konfirmasi, setKonfirmasi] = useState(false)
+  const [menyimpan, setMenyimpan] = useState(false)
+  // Pesan per kotak dari server (422, nomor PKS dipakai). Dihapus per kotak saat kotak itu diubah.
+  const [galatServer, setGalatServer] = useState<GalatForm>({})
+  // Kontrak sudah diubah orang lain sejak form ini dibuka (409 DATA_SUDAH_BERUBAH).
+  const [dataBasi, setDataBasi] = useState(false)
+  // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
+  const kunciRef = useRef<string | null>(null)
 
   if (modeUbah && !lama) {
     return (
@@ -77,11 +86,19 @@ function FormKontrak() {
     )
   }
 
-  const galat = sudahDicoba ? periksaForm(data, semua, lama?.id) : {}
+  // Pemeriksaan di browser menang; pesan dari server tampil untuk kotak yang lolos pemeriksaan browser.
+  const galat: GalatForm = { ...galatServer, ...(sudahDicoba ? periksaForm(data, semua, lama?.id) : {}) }
   const jumlahGalat = Object.keys(galat).length
 
   function ubah<K extends keyof DataFormKontrak>(kolom: K, nilai: DataFormKontrak[K]) {
     setData((sebelum) => ({ ...sebelum, [kolom]: nilai }))
+    kunciRef.current = null
+    if (kolom in galatServer)
+      setGalatServer((lama) => {
+        const sisa = { ...lama }
+        delete sisa[kolom as KolomForm]
+        return sisa
+      })
   }
 
   function kirim(event: FormEvent) {
@@ -98,30 +115,71 @@ function FormKontrak() {
       })
       return
     }
+    kunciRef.current ??= buatKunci()
     setKonfirmasi(true)
   }
 
-  // Sementara (Task 3): alur lengkap dengan galat per kotak dan Idempotency-Key dirapikan di Task 4.
+  /** Pindah fokus ke kotak pertama yang salah (urutan sama dengan form). */
+  function fokusKolom(kolom: KolomForm) {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`isian-${kolom}`)
+      el?.focus()
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }
+
   async function simpan() {
+    if (menyimpan) return
+    setMenyimpan(true)
     let idKontrak = lama?.id ?? ''
     try {
       if (!lama) {
         if (!data.filePks?.berkas) return
-        idKontrak = (await tambahKontrak(isianBaru(data), data.filePks.berkas, buatKunci())).id
+        kunciRef.current ??= buatKunci()
+        idKontrak = (await tambahKontrak(isianBaru(data), data.filePks.berkas, kunciRef.current)).id
       } else if (data.filePks?.berkas) {
         await gantiPks(lama.id, ubahanKontrak(lama, data), data.filePks.berkas)
       } else {
         const ubahan = ubahanKontrak(lama, data)
+        // Tidak ada yang berubah: tidak perlu memanggil server.
         if (adaUbahan(ubahan)) await ubahKontrak(lama.id, ubahan)
       }
     } catch (e) {
       setKonfirmasi(false)
-      tampilkanToast(pesanGalatUnggah(e))
+      if (sesiBerganti(e)) return
+      if (e instanceof GalatApi && e.kode === 'DATA_SUDAH_BERUBAH') {
+        setDataBasi(true)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+      const dariServer: GalatForm = {}
+      if (e instanceof GalatApi) {
+        for (const kolom of URUTAN_KOLOM) if (e.kolom[kolom]) dariServer[kolom] = e.kolom[kolom]
+      }
+      const pertama = URUTAN_KOLOM.find((kolom) => dariServer[kolom])
+      if (pertama) {
+        setGalatServer(dariServer)
+        fokusKolom(pertama)
+      } else {
+        tampilkanToast(pesanGalatUnggah(e))
+      }
       return
+    } finally {
+      setMenyimpan(false)
     }
+    kunciRef.current = null
     setKonfirmasi(false)
     tampilkanToast(modeUbah ? 'Perubahan kontrak tersimpan.' : 'Kontrak tersimpan.')
     navigate(`/kontrak/${idKontrak}`, { replace: true })
+  }
+
+  /** Mengisi form dengan data terbaru dari server setelah kontrak diubah orang lain. */
+  function muatDataTerbaru() {
+    const terbaru = id ? semua.find((k) => k.id === id) : undefined
+    if (terbaru) setData(dariKontrak(terbaru))
+    setGalatServer({})
+    setDataBasi(false)
+    kunciRef.current = null
   }
 
   const tanggalSah = data.tanggalMulai && data.tanggalBerakhir && data.tanggalBerakhir > data.tanggalMulai
@@ -147,6 +205,18 @@ function FormKontrak() {
   const isiForm = (
     <>
         <form noValidate onSubmit={kirim} className={`${KELAS_KOTAK} p-5 md:p-10`}>
+          {dataBasi && (
+            <div role="alert" className="mb-7 flex flex-col gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks sm:flex-row sm:items-center">
+              <Ikon nama="peringatan" ukuran={20} className="flex-none" />
+              <span className="flex-1 text-[14px]">
+                <strong>Kontrak ini baru saja diubah orang lain.</strong> Isian Anda belum tersimpan. Muat data terbaru,
+                lalu ulangi perubahan.
+              </span>
+              <button type="button" onClick={muatDataTerbaru} className={`${KELAS_TOMBOL_KEDUA} flex-none`}>
+                Muat data terbaru
+              </button>
+            </div>
+          )}
           {jumlahGalat > 0 && (
             <div role="alert" className="mb-7 flex gap-3 rounded-2xl bg-hapus-latar px-4 py-3.5 text-hapus-teks">
               <Ikon nama="peringatan" ukuran={20} className="flex-none" />
@@ -352,6 +422,7 @@ function FormKontrak() {
         pesan="Periksa sekali lagi. Pengingat akan dijadwalkan otomatis dari tanggal akhir kontrak."
         labelKonfirmasi={modeUbah ? 'Simpan perubahan' : 'Simpan kontrak'}
         labelBatal="Periksa lagi"
+        memproses={menyimpan}
         onKonfirmasi={simpan}
         onBatal={() => setKonfirmasi(false)}
       >
