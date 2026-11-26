@@ -130,3 +130,40 @@ def test_pengguna_biasa_tidak_bisa_mengubah_akun(klien, token_wahyu, token_admin
         klien.delete(f"/api/akun/{id_admin}", headers=token_wahyu),
     ):
         assert r.status_code == 403 and r.json()["kode"] == "KHUSUS_ADMIN"
+
+
+def test_saling_menonaktifkan_bersamaan_tidak_deadlock(klien, token_admin, buat_akun, db):
+    """Temuan tinjauan akhir: admin A menonaktifkan B sementara transaksi lain memegang A lalu meminta B.
+
+    Kode lama mengunci B dulu (cari_akun), lalu menunggu A (pemindaian admin) -> deadlock -> 500. Kunci harus diambil
+    dengan urutan yang sama di semua jalur: semua admin aktif berurutan id, baru akun target.
+    """
+    import threading
+    import time
+
+    from sqlalchemy import text
+
+    from app.database import SesiLokal
+
+    id_a = klien.get("/api/akun", headers=token_admin).json()[0]["id"]
+    b = buat_akun(nama="Admin Dua Contoh", email="admin2.contoh@bbt.go.id", peran="admin")
+    lain = SesiLokal()
+    hasil = {}
+    try:
+        lain.execute(text("SET lock_timeout = '5s'"))
+        lain.execute(text("SELECT id FROM akun WHERE id = :i FOR UPDATE"), {"i": int(id_a)})
+
+        def minta():
+            hasil["r"] = klien.post(f"/api/akun/{b.id}/nonaktifkan", json={"alasan": "Lainnya"}, headers=token_admin)
+
+        t = threading.Thread(target=minta)
+        t.start()
+        time.sleep(0.6)  # permintaan sudah berjalan dan menunggu kunci
+        lain.execute(text("SELECT id FROM akun WHERE id = :i FOR UPDATE"), {"i": b.id})
+        time.sleep(1.5)  # melewati deadlock_timeout Postgres (1 detik)
+        lain.commit()
+        t.join(timeout=20)
+    finally:
+        lain.rollback()
+        lain.close()
+    assert hasil["r"].status_code == 200, hasil["r"].text

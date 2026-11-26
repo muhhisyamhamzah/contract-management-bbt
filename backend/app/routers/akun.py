@@ -15,6 +15,7 @@ from app.aturan_akun import (
     cari_akun,
     cek_email_notifikasi,
     email_sah,
+    kunci_admin_aktif,
     pastikan_admin_tersisa,
     tolak_akun_sendiri,
 )
@@ -112,6 +113,8 @@ def reset_sandi(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(w
 
 @router.post("/{id}/nonaktifkan", response_model=AkunKeluar, response_model_exclude_none=True)
 def nonaktifkan(id: int, isi: IsianNonaktif, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
+    # Urutan kunci: semua admin aktif dulu (berurutan id), baru akun target. Lihat kunci_admin_aktif.
+    kunci_admin_aktif(db)
     akun = cari_akun(db, id)
     tolak_akun_sendiri(oleh, akun)
     if isi.alasan not in ALASAN_NONAKTIF:

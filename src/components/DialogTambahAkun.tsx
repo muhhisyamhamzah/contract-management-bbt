@@ -48,6 +48,12 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
   const adaPesanKolom = ['nama', 'email', 'jabatan', 'emailNotifikasi'].some((k) => pesanKolom(galatServer, k))
   const pesanUmum = galatServer && !adaPesanKolom ? pesanGalat(galatServer) : ''
 
+  /** Mengubah isian. Pesan dari server untuk isian sebelumnya dibuang, karena isinya sudah berubah. */
+  function ubah(perubahan: Partial<IsianAkunBaru>) {
+    setIsi((lama) => ({ ...lama, ...perubahan }))
+    setGalatServer(null)
+  }
+
   function tutup() {
     if (memproses) return
     setIsi(ISIAN_AWAL)
@@ -99,7 +105,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
         )}
         <IsianForm id="akun-nama" label="Nama lengkap" wajib galat={galat.nama}>
           {(props) => (
-            <input {...props} type="text" value={isi.nama} onChange={(e) => setIsi({ ...isi, nama: e.target.value })} className={`${KELAS_ISIAN} h-11`} />
+            <input {...props} type="text" value={isi.nama} onChange={(e) => ubah({ nama: e.target.value })} className={`${KELAS_ISIAN} h-11`} />
           )}
         </IsianForm>
         <IsianForm id="akun-email" label="Email kantor" wajib galat={galat.email}>
@@ -109,7 +115,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
               type="email"
               spellCheck={false}
               value={isi.email}
-              onChange={(e) => setIsi({ ...isi, email: e.target.value })}
+              onChange={(e) => ubah({ email: e.target.value })}
               placeholder="nama@banktanah.id"
               className={`${KELAS_ISIAN} h-11`}
             />
@@ -127,7 +133,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
               type="email"
               spellCheck={false}
               value={isi.emailNotifikasi ?? ''}
-              onChange={(e) => setIsi({ ...isi, emailNotifikasi: e.target.value })}
+              onChange={(e) => ubah({ emailNotifikasi: e.target.value })}
               className={`${KELAS_ISIAN} h-11`}
             />
           )}
@@ -139,7 +145,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
                 {...props}
                 type="text"
                 value={isi.jabatan}
-                onChange={(e) => setIsi({ ...isi, jabatan: e.target.value })}
+                onChange={(e) => ubah({ jabatan: e.target.value })}
                 className={`${KELAS_ISIAN} h-11`}
               />
             )}
@@ -149,7 +155,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
               <select
                 {...props}
                 value={isi.peran}
-                onChange={(e) => setIsi({ ...isi, peran: e.target.value as Peran })}
+                onChange={(e) => ubah({ peran: e.target.value as Peran })}
                 className={`${KELAS_ISIAN} h-11`}
               >
                 <option value="pengguna">Pengguna</option>

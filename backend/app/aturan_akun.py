@@ -54,14 +54,24 @@ def tolak_akun_sendiri(oleh: Akun, target: Akun) -> None:
         raise GalatApi(409, "AKUN_SENDIRI", "Akun Anda sendiri tidak bisa diubah dari menu ini. Pakai halaman Profil.")
 
 
+def kunci_admin_aktif(db: Session) -> list[Akun]:
+    """Mengunci semua baris admin aktif, berurutan id.
+
+    Dipanggil SEBELUM mengunci akun target (cari_akun) di jalur nonaktifkan. Kalau target dikunci lebih dulu, dua admin
+    yang saling menonaktifkan bersamaan saling menunggu (deadlock, temuan tinjauan akhir fase 5).
+    """
+    return list(
+        db.scalars(select(Akun).where(Akun.peran == "admin", Akun.aktif.is_(True)).order_by(Akun.id).with_for_update())
+    )
+
+
 def pastikan_admin_tersisa(db: Session, target: Akun) -> None:
     """Sebelum menonaktifkan admin: harus tetap ada admin aktif selain `target`.
 
-    Baris admin aktif dikunci dulu (FOR UPDATE), jadi dua admin yang saling menonaktifkan pada saat bersamaan
-    diproses bergantian, dan yang kedua melihat hasil yang pertama.
+    Baris admin aktif dikunci (FOR UPDATE), jadi dua admin yang saling menonaktifkan pada saat bersamaan diproses
+    bergantian, dan yang kedua melihat hasil yang pertama. Di router, kunci ini sudah diambil lebih dulu lewat
+    kunci_admin_aktif(), jadi di sini tidak menunggu lagi.
     """
-    aktif = db.scalars(
-        select(Akun).where(Akun.peran == "admin", Akun.aktif.is_(True)).order_by(Akun.id).with_for_update()
-    ).all()
+    aktif = kunci_admin_aktif(db)
     if not any(a.id != target.id for a in aktif):
         raise GalatApi(409, "ADMIN_TERAKHIR", "Harus ada minimal satu admin aktif. Buat atau aktifkan admin lain dulu.")
