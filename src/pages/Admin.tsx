@@ -16,6 +16,7 @@ import Ikon from '../components/Ikon'
 import KartuSandiSementara from '../components/KartuSandiSementara'
 import GagalMuat from '../components/GagalMuat'
 import RiwayatKontrak from '../components/RiwayatKontrak'
+import TombolProses from '../components/TombolProses'
 import { ALASAN_NONAKTIF } from '../lib/akun'
 import { useData, usePengguna } from '../lib/data'
 import { useRiwayat } from '../lib/riwayat'
@@ -59,18 +60,19 @@ function RiwayatAdmin() {
         </p>
       )}
       {adaLagi && (
-        <button
+        <TombolProses
           type="button"
-          disabled={memuat}
+          sibuk={memuat}
+          labelSibuk="Memuat…"
           onClick={async () => {
             setMemuat(true)
             await muatLagi()
             setMemuat(false)
           }}
-          className={`${KELAS_TOMBOL_KEDUA} self-center disabled:cursor-not-allowed disabled:opacity-60`}
+          className={`${KELAS_TOMBOL_KEDUA} self-center`}
         >
-          {memuat ? 'Memuat…' : 'Muat lebih banyak'}
-        </button>
+          Muat lebih banyak
+        </TombolProses>
       )}
     </div>
   )

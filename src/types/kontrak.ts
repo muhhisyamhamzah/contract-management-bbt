@@ -40,11 +40,6 @@ export type Dokumen = {
   /** Tipe isi file dari server (misalnya application/pdf). Menentukan apakah file bisa dipratinjau. */
   tipeIsi: string
   /**
-   * Alamat file untuk pratinjau dan unduh. Di purwarupa: alamat sementara browser (URL.createObjectURL)
-   * untuk file yang diunggah di sesi ini; dokumen contoh tidak punya file. Nanti: tautan bertanda tangan Cloudflare R2.
-   */
-  url?: string
-  /**
    * Data kontrak saat dokumen ini berlaku (hanya PKS dan adendum). Dipakai halaman Detail untuk menampilkan
    * data versi dokumen yang dibuka di samping data terbaru (permintaan atasan, 20 Nov 2026).
    * Dokumen lain (BAST, lainnya) tidak punya versi sendiri: mengikuti versi yang berlaku pada tanggal unggahnya.

@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import pengaturan
 from app.batas_ukuran import BatasUkuranPermintaan
 from app.galat import pasang_penangan
+from app.kompresi import KompresiJson
 from app.routers import auth, dokumen, kontrak, riwayat
 
 app = FastAPI(
@@ -20,6 +21,8 @@ app = FastAPI(
 pasang_penangan(app)
 
 
+# Urutan: yang ditambah terakhir berjalan paling luar. Kompresi di dalam CORS dan batas ukuran.
+app.add_middleware(KompresiJson)
 app.add_middleware(BatasUkuranPermintaan)
 app.add_middleware(
     CORSMiddleware,

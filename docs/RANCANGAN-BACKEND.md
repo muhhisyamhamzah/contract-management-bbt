@@ -168,14 +168,16 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 |---|---|---|---|---|
 | GET | `/kontrak` | login | → `Kontrak[]` | daftar, Beranda |
 | GET | `/kontrak/{id}` | login | → `Kontrak` | Detail |
-| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (**wajib**, CLAUDE.md) → 201 `Kontrak` | `simpanKontrak(_, true)` |
-| PATCH | `/kontrak/{id}` | login | `{revisi, ...field yang berubah}` → `Kontrak` | `simpanKontrak(_, false)` tanpa file baru |
-| POST | `/kontrak/{id}/pks` | login | multipart: `data` (JSON, berisi `revisi`) + `filePks` → `Kontrak` | `simpanKontrak` dengan PKS pengganti |
+| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (**wajib**, CLAUDE.md) → 201 `Kontrak` | `tambahKontrak` |
+| PATCH | `/kontrak/{id}` | login | `{revisi, ...field yang berubah}` → `Kontrak` | `ubahKontrak` |
+| POST | `/kontrak/{id}/pks` | login | multipart: `data` (JSON, berisi `revisi`) + `filePks` → `Kontrak` | `gantiPks` |
 | DELETE | `/kontrak/{id}` | login | → 204 | `hapusKontrak` |
 | POST | `/kontrak/{id}/selesai` | login | `{keterangan}` → `Kontrak` | `tandaiSelesai` |
 | POST | `/kontrak/{id}/buka-kembali` | login | → `Kontrak` | `bukaKembaliKontrak` |
 | POST | `/kontrak/{id}/adendum` | login | multipart: `data` (JSON `{revisi, tanggalAdendum, tanggalBerakhir, nilai}`) + `file` → `Kontrak` | `catatAdendum` |
 
+- **Jawaban JSON dikompresi gzip** (`app/kompresi.py`, 26 Nov 2026): daftar 9 kontrak contoh 10,3 KB → 1,7 KB. File di
+  `/api/berkas/` tidak dikompresi (PDF/gambar sudah terkompresi).
 - **`GET /kontrak` sengaja tanpa pembagian halaman.** Beranda menghitung ringkasan dari semua kontrak, sementara
   filter, urutan, dan pembagian halaman sudah ada di frontend dan tersimpan di alamat. Perkiraan jumlahnya ratusan
   kontrak. Kalau suatu hari lebih dari 2.000, ditambahkan `?hal=&per=` sebagai parameter opsional, tanpa mengubah

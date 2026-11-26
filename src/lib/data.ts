@@ -4,7 +4,7 @@
 // Kontrak, dokumen, dan riwayat juga lewat backend (fase 3B). Daftar akun di Admin masih data contoh sampai fase 5.
 //
 // Cara pakai di komponen:
-//   const { kontrak, simpanKontrak } = useData()
+//   const { kontrak, tambahKontrak, ubahKontrak } = useData()
 
 import { createContext, useContext } from 'react'
 import type { Akun, CatatanNonaktif, Dokumen, JenisDokumen, Kontrak } from '../types/kontrak'
