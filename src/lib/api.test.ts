@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   API_URL,
+  BATAS_TUNGGU_UNGGAH_MS,
   GalatApi,
   PESAN_TANPA_SERVER,
   PESAN_WAKTU_HABIS,
@@ -8,6 +9,7 @@ import {
   api,
   hapusToken,
   pesanGalat,
+  pesanGalatUnggah,
   pesanKolom,
   saatSesiHabis,
   sesiBerganti,
@@ -214,5 +216,75 @@ describe('pesanGalat()', () => {
     expect(pesanGalat(new GalatApi(401, { detail: 'Akun ini nonaktif.', kode: 'AKUN_NONAKTIF' }))).toBe('Akun ini nonaktif.')
     expect(pesanGalat(new Error('x'))).toBe('x')
     expect(pesanGalat('aneh')).toBe('Terjadi galat. Coba lagi.')
+  })
+})
+
+describe('unggahan, Idempotency-Key, dan batas tunggu (fase 3B)', () => {
+  it('FormData dikirim tanpa Content-Type dan apa adanya', async () => {
+    const isi = new FormData()
+    isi.append('data', '{}')
+    fetchPalsu.mockResolvedValue(jawabJson(201, {}))
+    await api('/api/kontrak', 'POST', isi)
+    const opsi = fetchPalsu.mock.calls[0][1]
+    expect(opsi.body).toBe(isi)
+    expect(opsi.headers['Content-Type']).toBeUndefined()
+  })
+
+  it('opsi.kunci menjadi header Idempotency-Key', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(201, {}))
+    await api('/api/kontrak', 'POST', new FormData(), { kunci: 'kunci-1' })
+    expect(fetchPalsu.mock.calls[0][1].headers['Idempotency-Key']).toBe('kunci-1')
+  })
+
+  it('batas tunggu unggahan memakai opsi.batasMs', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    fetchPalsu.mockResolvedValue(jawabJson(200, {}))
+    await api('/api/x', 'POST', new FormData(), { batasMs: BATAS_TUNGGU_UNGGAH_MS })
+    expect(BATAS_TUNGGU_UNGGAH_MS).toBe(300_000)
+    expect(timeout).toHaveBeenCalledWith(300_000)
+    timeout.mockRestore()
+  })
+
+  it('MASIH_DIPROSES dengan kunci diulang dengan kunci yang sama sampai berhasil', async () => {
+    vi.useFakeTimers()
+    try {
+      fetchPalsu
+        .mockResolvedValueOnce(jawabJson(409, { detail: 'diproses', kode: 'MASIH_DIPROSES' }))
+        .mockResolvedValueOnce(jawabJson(201, { id: '7' }))
+      const janji = api('/api/kontrak', 'POST', new FormData(), { kunci: 'k-1' })
+      await vi.advanceTimersByTimeAsync(1500)
+      await expect(janji).resolves.toEqual({ id: '7' })
+      expect(fetchPalsu.mock.calls.map((c) => c[1].headers['Idempotency-Key'])).toEqual(['k-1', 'k-1'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('MASIH_DIPROSES diulang paling banyak 3 kali lalu galatnya dilempar', async () => {
+    vi.useFakeTimers()
+    try {
+      fetchPalsu.mockImplementation(async () => jawabJson(409, { detail: 'diproses', kode: 'MASIH_DIPROSES' }))
+      const janji = api('/api/kontrak', 'POST', new FormData(), { kunci: 'k-1' }).catch((x) => x)
+      await vi.advanceTimersByTimeAsync(1500 * 4)
+      const e = await janji
+      expect(e).toBeInstanceOf(GalatApi)
+      expect((e as GalatApi).kode).toBe('MASIH_DIPROSES')
+      expect(fetchPalsu).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('MASIH_DIPROSES tanpa kunci tidak diulang', async () => {
+    fetchPalsu.mockResolvedValue(jawabJson(409, { detail: 'diproses', kode: 'MASIH_DIPROSES' }))
+    const e = await api('/api/x', 'POST', {}).catch((x) => x)
+    expect((e as GalatApi).kode).toBe('MASIH_DIPROSES')
+    expect(fetchPalsu).toHaveBeenCalledTimes(1)
+  })
+
+  it('pesanGalatUnggah memakai detail 413 dari server', () => {
+    const e = new GalatApi(413, { detail: 'Ukuran file melebihi 25 MB.', kode: 'BERKAS_TERLALU_BESAR' })
+    expect(pesanGalatUnggah(e)).toBe('Ukuran file melebihi 25 MB.')
+    expect(pesanGalatUnggah(new GalatApi(0, null))).toBe(PESAN_TANPA_SERVER)
   })
 })

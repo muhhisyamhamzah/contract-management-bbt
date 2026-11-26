@@ -99,19 +99,34 @@ export function saatSesiHabis(dengar: () => void): () => void {
 
 type Metode = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
-export async function api<T>(path: string, metode: Metode = 'GET', isi?: unknown): Promise<T> {
+/** Opsi tambahan permintaan: kunci Idempotency (POST yang bisa membuat data ganda) dan batas tunggu sendiri. */
+export type OpsiApi = { kunci?: string; batasMs?: number }
+
+/** Batas tunggu unggahan file: 5 menit, cukup untuk file 25 MB di koneksi sekitar 1 Mbps. */
+export const BATAS_TUNGGU_UNGGAH_MS = 300_000
+
+/** Jeda dan jumlah ulangan saat server menjawab MASIH_DIPROSES (permintaan yang sama sedang dikerjakan). */
+const JEDA_ULANG_MS = 1500
+const MAKS_ULANG = 3
+
+const tunggu = (ms: number) => new Promise<void>((selesai) => setTimeout(selesai, ms))
+
+async function kirimSekali<T>(path: string, metode: Metode, isi: unknown, opsi: OpsiApi): Promise<T> {
   const token = ambilToken()
+  const formulir = isi instanceof FormData
   const headers: Record<string, string> = {}
-  if (isi !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData: Content-Type (dengan pembatas multipart) diisi browser sendiri.
+  if (isi !== undefined && !formulir) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
+  if (opsi.kunci) headers['Idempotency-Key'] = opsi.kunci
 
   let jawab: Response
   try {
     jawab = await fetch(`${API_URL}${path}`, {
       method: metode,
       headers,
-      body: isi !== undefined ? JSON.stringify(isi) : undefined,
-      signal: AbortSignal.timeout(BATAS_TUNGGU_MS),
+      body: isi === undefined ? undefined : formulir ? isi : JSON.stringify(isi),
+      signal: AbortSignal.timeout(opsi.batasMs ?? BATAS_TUNGGU_MS),
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'TimeoutError')
@@ -143,6 +158,19 @@ export async function api<T>(path: string, metode: Metode = 'GET', isi?: unknown
   return (await jawab.json()) as T
 }
 
+export async function api<T>(path: string, metode: Metode = 'GET', isi?: unknown, opsi: OpsiApi = {}): Promise<T> {
+  for (let ulang = 0; ; ulang++) {
+    try {
+      return await kirimSekali<T>(path, metode, isi, opsi)
+    } catch (e) {
+      // Permintaan dengan kunci yang sama masih dikerjakan server: tunggu sebentar, kirim ulang kunci yang sama.
+      const diproses = opsi.kunci && e instanceof GalatApi && e.kode === 'MASIH_DIPROSES'
+      if (!diproses || ulang >= MAKS_ULANG) throw e
+      await tunggu(JEDA_ULANG_MS)
+    }
+  }
+}
+
 /** Pesan yang bisa ditampilkan ke pengguna untuk galat apa pun. */
 export function pesanGalat(e: unknown): string {
   return e instanceof Error && e.message ? e.message : PESAN_CADANGAN
@@ -151,6 +179,11 @@ export function pesanGalat(e: unknown): string {
 /** true kalau jawaban dibuang karena sesi berganti selagi menunggu (lihat api()). */
 export function sesiBerganti(e: unknown): boolean {
   return e instanceof GalatApi && e.kode === 'SESI_BERGANTI'
+}
+
+/** Pesan untuk galat unggahan. File terlalu besar (413) memakai kalimat dari server, yang menyebut batasnya. */
+export function pesanGalatUnggah(e: unknown): string {
+  return pesanGalat(e)
 }
 
 /** Pesan galat untuk satu kotak isian dari galat 422, atau '' kalau tidak ada. */
