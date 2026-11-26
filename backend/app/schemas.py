@@ -86,6 +86,12 @@ class SandiSementara(SkemaDasar):
     sandi_sementara: str
 
 
+class IsianEmailNotifikasi(SkemaDasar):
+    """Kosong = pengingat kembali ke email kantor."""
+
+    email_notifikasi: str = Field(max_length=254)
+
+
 class IsianNonaktif(SkemaDasar):
     """Alasan wajib dari ALASAN_NONAKTIF (dicek di router); keterangan boleh kosong."""
 

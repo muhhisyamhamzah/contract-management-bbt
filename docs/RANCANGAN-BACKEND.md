@@ -225,6 +225,15 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 - `alasan` harus salah satu dari `ALASAN_NONAKTIF` (`src/lib/akun.ts`). Daftarnya dipindah ke backend dan frontend
   memintanya lewat `GET /akun/alasan-nonaktif`, supaya hanya ada satu daftar.
 - Tipe `Akun` di frontend kehilangan field `sandi` (hanya untuk data contoh).
+- **Sudah dibuat (fase 5, 26 Nov 2026)**, `backend/app/routers/akun.py` + `app/aturan_akun.py`. Kode galat:
+  `KHUSUS_ADMIN` (403, bukan admin; juga mengatur email pengingat akun orang lain), `EMAIL_SUDAH_ADA` (409, dengan
+  `kolom.email`), `AKUN_SENDIRI` (409, menonaktifkan, menghapus, atau mereset sandi akun sendiri dari menu Admin;
+  sandi sendiri diganti di Profil), `SUDAH_NONAKTIF` / `SUDAH_AKTIF` (409), `AKUN_MASIH_AKTIF` (409),
+  `ADMIN_TERAKHIR` (409), `TIDAK_DITEMUKAN` (404). Isian salah: 422 `ISIAN_TIDAK_SAH` dengan `kolom`, kalimatnya
+  sama dengan form di website. `DELETE` akun yang sudah tidak ada tetap 204 (aman diulang). Keterangan nonaktif
+  boleh kosong; alasan wajib dari `ALASAN_NONAKTIF`.
+- Penjaga admin terakhir mengunci baris admin aktif (`FOR UPDATE`) sebelum menghitung, supaya dua admin yang saling
+  menonaktifkan bersamaan tetap menyisakan satu admin aktif.
 
 ### Riwayat, notifikasi, Web Push
 | Metode | Alamat | Hak | Isi → Jawaban |
@@ -316,7 +325,7 @@ ASAL_FRONTEND=https://...   # CORS
    Detail, form, dan Catat adendum memakai API ini. Yang masih contoh di website: daftar akun Admin (fase 5),
    notifikasi dibaca (fase 6), dan email pengingat.
 4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi. Sisa: pindah penyimpanan dari disk ke R2.
-5. Akun (admin) dan Profil.
+5. Akun (admin) dan Profil. **Backend sudah (26 Nov 2026, rencana fase 5).**
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email.
 7. `KONTRAK-API.md` final dan uji ujung ke ujung.
 

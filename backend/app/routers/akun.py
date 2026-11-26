@@ -20,11 +20,11 @@ from app.aturan_akun import (
 )
 from app.config import ZONA
 from app.database import ambil_db
-from app.deps import wajib_admin
+from app.deps import akun_masuk, wajib_admin
 from app.galat import GalatApi
 from app.models import Akun
 from app.riwayat import catat_riwayat
-from app.schemas import AkunKeluar, HasilAkunBaru, IsianAkunBaru, IsianNonaktif, SandiSementara
+from app.schemas import AkunKeluar, HasilAkunBaru, IsianAkunBaru, IsianEmailNotifikasi, IsianNonaktif, SandiSementara
 from app.security import acak_sandi, buat_sandi_sementara
 from app.tampil import ke_akun
 from app.unggahan import galat_isian
@@ -165,3 +165,27 @@ def hapus(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_a
     db.delete(akun)
     db.commit()
     return Response(status_code=204)
+
+
+@router.put("/{id}/email-notifikasi", response_model=AkunKeluar, response_model_exclude_none=True)
+def ubah_email_notifikasi(
+    id: int, isi: IsianEmailNotifikasi, db: Session = Depends(ambil_db), oleh: Akun = Depends(akun_masuk)
+):
+    """Email pengingat diatur pemilik akun (Profil) atau admin. Perubahan dicatat di riwayat."""
+    if oleh.peran != "admin" and oleh.id != id:
+        raise GalatApi(403, "KHUSUS_ADMIN", "Hanya admin yang bisa mengatur email pengingat akun lain.")
+    akun = cari_akun(db, id)
+    baru = isi.email_notifikasi.strip()
+    if pesan := cek_email_notifikasi(baru, akun.email):
+        raise galat_isian({"emailNotifikasi": pesan})
+    if (akun.email_notifikasi or "") != baru:
+        akun.email_notifikasi = baru or None
+        rincian = (
+            f"Mengatur email pengingat {akun.nama} ke {baru}"
+            if baru
+            else f"Mengembalikan email pengingat {akun.nama} ke email kantor"
+        )
+        catat_riwayat(db, oleh, "akun", rincian)
+        db.commit()
+        db.refresh(akun)
+    return ke_akun(akun)

@@ -20,7 +20,7 @@ from app.format import hari_ini
 from app.models import Akun, Dokumen, Kontrak
 from app.security import MIN_PANJANG_SANDI, acak_sandi, sandi_terlalu_panjang
 
-# Sama dengan SANDI_CONTOH di src/data/akunContoh.ts. Hanya untuk akun contoh fiktif.
+# Kata sandi semua akun contoh fiktif (dipakai juga di README dan uji browser). Hanya untuk database pengembangan.
 SANDI_CONTOH = "contoh123"
 
 AKUN_CONTOH = [
