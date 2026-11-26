@@ -80,7 +80,7 @@ const DASAR_5: VersiKontrak = {
 }
 
 /** Satu kontrak contoh. Tanggal PKS = 4 hari sebelum awal kontrak. */
-function kontrak(isi: Omit<Kontrak, 'tanggalPks' | 'dokumen' | 'ditandaiSelesai' | 'keteranganSelesai'> &
+function kontrak(isi: Omit<Kontrak, 'tanggalPks' | 'dokumen' | 'ditandaiSelesai' | 'keteranganSelesai' | 'revisi'> &
   Partial<Pick<Kontrak, 'dokumen' | 'ditandaiSelesai' | 'keteranganSelesai'>>): Kontrak {
   const tanggalPks = hariIniPlusDari(isi.tanggalMulai, -4)
   return {
@@ -88,6 +88,7 @@ function kontrak(isi: Omit<Kontrak, 'tanggalPks' | 'dokumen' | 'ditandaiSelesai'
     dokumen: [pksUtama(isi.id, isi.nomorPks, tanggalPks, 2.4)],
     ditandaiSelesai: false,
     keteranganSelesai: '',
+    revisi: 1,
     ...isi,
   }
 }

@@ -80,6 +80,8 @@ export type Kontrak = {
   ditandaiSelesai: boolean
   /** Keterangan saat ditandai selesai. */
   keteranganSelesai: string
+  /** Naik setiap kali kontrak diubah di server; dikirim balik saat mengubah supaya perubahan orang lain tidak tertimpa. */
+  revisi: number
 }
 
 // ---------------------------------------------------------------------------

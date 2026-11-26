@@ -7,7 +7,8 @@ import { ambilVersi, simpanVersiBerlaku } from './versiKontrak'
 import { hariIniTeks } from './format'
 
 /** File PKS yang dipilih di form (semua jenis file boleh). `url` = alamat sementara browser untuk pratinjau (purwarupa). */
-export type FileDipilih = { nama: string; ukuran: number; url?: string }
+/** File yang dipilih di form. `berkas` adalah file aslinya, yang diunggah ke server. */
+export type FileDipilih = { nama: string; ukuran: number; berkas?: File; url?: string }
 
 /** Isi form selama diketik. Angka disimpan sebagai teks supaya mudah diketik. */
 export type DataFormKontrak = {
@@ -173,6 +174,7 @@ export function keKontrak(data: DataFormKontrak, id: string, lama?: Kontrak): Ko
     dokumen,
     ditandaiSelesai: lama?.ditandaiSelesai ?? false,
     keteranganSelesai: lama?.keteranganSelesai ?? '',
+    revisi: lama?.revisi ?? 1,
   }
   // PKS baru menyimpan data kontrak yang berlaku sejak PKS itu (versi).
   if (data.filePks) {
