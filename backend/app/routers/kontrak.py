@@ -210,7 +210,9 @@ def tambah(
             )
             db.add(k)
             db.flush()
-            d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun)
+            # Tanggal dokumen PKS awal = tanggal PKS (sama dengan data contoh), bukan hari unggah: adendum yang
+            # bertanggal setelah PKS ditandatangani tetap urut sesudahnya walau datanya baru dimasukkan sekarang.
+            d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun, tanggal=isi.tanggal_pks)
             # PKS awal menyimpan data kontrak yang berlaku sejak PKS itu.
             d.versi = ambil_versi(k)
             catat_riwayat(db, akun, "tambah", f'Menambah kontrak "{nama}"', k.id)
@@ -406,6 +408,14 @@ def catat_adendum(
         k = ambil_kontrak_atau_404(db, id, kunci=True)
         cek_revisi(k, isi.revisi)
         galat: dict[str, str] = {}
+        # Urutan versi mengikuti tanggal dokumen, jadi adendum tidak boleh bertanggal sebelum versi terakhir.
+        terakhir = max((d.tanggal for d in k.dokumen if d.jenis in JENIS_BERVERSI), default=None)
+        if terakhir is not None and isi.tanggal_adendum < terakhir:
+            galat["tanggalAdendum"] = (
+                f"Tanggal adendum tidak boleh sebelum PKS atau adendum terakhir ({format_tanggal_singkat(terakhir)})."
+            )
+        elif isi.tanggal_adendum > hari_ini():
+            galat["tanggalAdendum"] = "Tanggal adendum tidak boleh setelah hari ini."
         if isi.tanggal_berakhir <= k.tanggal_berakhir:
             galat["tanggalBerakhir"] = (
                 f"Harus setelah akhir kontrak sekarang ({format_tanggal_singkat(k.tanggal_berakhir)}). "

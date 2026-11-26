@@ -9,12 +9,13 @@ sekali per pengiriman form, lalu memakainya lagi saat mengulang.
 - Disimpan 7 hari.
 """
 import hashlib
+import logging
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,11 @@ from app.galat import GalatApi
 from app.models import KunciIdempotensi
 
 _KUNCI_SAH = re.compile(r"[\x21-\x7e]{1,100}")
+
+log = logging.getLogger(__name__)
+
+# Klaim "berjalan" yang lebih tua dari ini dianggap tertinggal (server mati di tengah kerja) dan boleh diambil alih.
+BASI_MENIT = 5
 
 
 def hash_permintaan(metode: str, path: str, data_teks: str, sha256_berkas: str, lain: str = "") -> str:
@@ -46,6 +52,20 @@ def klaim(db: Session, akun_id: int, kunci: str | None, hash_: str) -> JSONRespo
     # Klaim langsung di-commit supaya permintaan lain dengan kunci yang sama melihatnya.
     db.commit()
     if baru is not None:
+        return None
+    ambil_alih = db.execute(
+        update(KunciIdempotensi)
+        .where(
+            KunciIdempotensi.akun_id == akun_id,
+            KunciIdempotensi.kunci == kunci,
+            KunciIdempotensi.keadaan == "berjalan",
+            KunciIdempotensi.dibuat_pada < func.now() - func.make_interval(0, 0, 0, 0, 0, BASI_MENIT),
+        )
+        .values(dibuat_pada=func.now(), hash_permintaan=hash_)
+        .returning(KunciIdempotensi.kunci)
+    ).first()
+    db.commit()
+    if ambil_alih is not None:
         return None
     baris = db.scalars(
         select(KunciIdempotensi)
@@ -94,5 +114,9 @@ def dijaga(akun_id: int, kunci: str | None) -> Iterator[None]:
     try:
         yield
     except BaseException:
-        lepas(akun_id, kunci)
+        try:
+            lepas(akun_id, kunci)
+        except Exception:
+            # Klaim yang gagal dilepas akan diambil alih setelah BASI_MENIT; galat asli tetap dilempar.
+            log.exception("Klaim Idempotency-Key %s gagal dilepas.", kunci)
         raise

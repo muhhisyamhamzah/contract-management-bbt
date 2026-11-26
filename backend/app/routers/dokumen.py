@@ -63,13 +63,13 @@ def ambil_berkas(dokumen_id: int, sampai: int = 0, unduh: int = 0, tanda: str = 
         raise GalatApi(404, "TIDAK_DITEMUKAN", _TIDAK_ADA)
     aman = d.tipe_isi in JENIS_TAMPIL_LANGSUNG
     disposisi = "inline" if aman and not unduh else "attachment"
-    return FileResponse(
-        lokasi,
-        media_type=d.tipe_isi if aman else "application/octet-stream",
-        headers={
-            "Content-Disposition": _disposisi(disposisi, d.nama),
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "sandbox",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    headers = {
+        "Content-Disposition": _disposisi(disposisi, d.nama),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    # Penampil PDF bawaan Chrome menolak dokumen yang di-sandbox, jadi PDF yang tampil langsung tanpa CSP sandbox.
+    # PDF tetap dikirim sebagai application/pdf dengan nosniff, jadi tidak bisa dijalankan sebagai halaman web.
+    if not (disposisi == "inline" and d.tipe_isi == "application/pdf"):
+        headers["Content-Security-Policy"] = "sandbox"
+    return FileResponse(lokasi, media_type=d.tipe_isi if aman else "application/octet-stream", headers=headers)

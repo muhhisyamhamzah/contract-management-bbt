@@ -178,7 +178,7 @@ def test_tautan_lalu_ambil_pdf_tampil_langsung(klien, token_wahyu, folder_berkas
     assert r.headers["content-type"] == "application/pdf"
     assert r.headers["content-disposition"].startswith("inline")
     assert r.headers["x-content-type-options"] == "nosniff"
-    assert r.headers["content-security-policy"] == "sandbox"
+    assert "content-security-policy" not in r.headers  # penampil PDF Chrome menolak dokumen ber-sandbox
 
 
 def test_tautan_unduh_selalu_attachment_dengan_nama_asli(klien, token_wahyu, folder_berkas):

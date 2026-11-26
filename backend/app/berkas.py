@@ -9,6 +9,7 @@ sebagai nama di disk. Tautan pratinjau dan unduh ditandatangani HMAC dan berlaku
 import hashlib
 import hmac
 import logging
+import os
 import shutil
 import uuid
 from pathlib import Path
@@ -42,8 +43,15 @@ def simpan_berkas(kunci: str, isi: BinaryIO) -> None:
     if jalur is None:
         raise ValueError("Kunci berkas tidak sah.")
     jalur.parent.mkdir(parents=True, exist_ok=True)
-    with jalur.open("wb") as tujuan:
-        shutil.copyfileobj(isi, tujuan)
+    # Ditulis ke file sementara dulu: kalau gagal di tengah (disk penuh), tidak ada file setengah jadi tertinggal.
+    sementara = jalur.with_name(jalur.name + ".tmp")
+    try:
+        with sementara.open("wb") as tujuan:
+            shutil.copyfileobj(isi, tujuan)
+        os.replace(sementara, jalur)
+    except BaseException:
+        sementara.unlink(missing_ok=True)
+        raise
 
 
 def hapus_berkas(kunci: str) -> None:
@@ -68,4 +76,6 @@ def tanda_tangan(dokumen_id: int, sampai: int, unduh: bool) -> str:
 
 
 def tanda_sah(dokumen_id: int, sampai: int, unduh: bool, tanda: str, sekarang: int) -> bool:
-    return sekarang <= sampai and hmac.compare_digest(tanda_tangan(dokumen_id, sampai, unduh), tanda)
+    # Dibandingkan sebagai byte: compare_digest menolak teks non-ASCII dengan TypeError (jadi 500, bukan 403).
+    harapan = tanda_tangan(dokumen_id, sampai, unduh).encode()
+    return sekarang <= sampai and hmac.compare_digest(harapan, tanda.encode("utf-8", "replace"))
