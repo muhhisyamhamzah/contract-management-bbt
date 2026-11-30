@@ -1,8 +1,8 @@
 """Tautan file dokumen (pratinjau dan unduh).
 
 GET /api/dokumen/{id}/tautan (perlu masuk) membuat tautan yang berlaku `tautan_menit` menit.
-GET /api/berkas/{id} (tanpa token, karena dibuka browser lewat <iframe>/<a>) hanya melayani tautan yang tanda
-tangannya sah dan belum kedaluwarsa.
+GET /api/berkas/{id} (mode disk; tanpa token, karena dibuka browser lewat <iframe>/<a>) hanya melayani tautan yang
+tanda tangannya sah dan belum kedaluwarsa. Di mode R2 tautan langsung menuju R2, dan /api/berkas menjawab 404.
 
 Semua jenis file boleh diunggah, tapi hanya PDF dan gambar biasa yang boleh tampil langsung di browser
 (aturannya di berkas.aturan_tampil, dipakai juga untuk tautan R2).
@@ -33,14 +33,21 @@ def sekarang_detik() -> int:
 
 @router.get("/api/dokumen/{id}/tautan", response_model=TautanKeluar)
 def tautan(id: int, request: Request, unduh: bool = False, db: Session = Depends(ambil_db), _: Akun = Depends(akun_masuk)):
-    if db.get(Dokumen, id) is None:
+    d = db.get(Dokumen, id)
+    if d is None:
         raise GalatApi(404, "TIDAK_DITEMUKAN", _TIDAK_ADA)
-    sampai = sekarang_detik() + pengaturan.tautan_menit * 60
-    tanda = berkas.tanda_tangan(id, sampai, unduh)
-    url = request.url_for("ambil_berkas", dokumen_id=id).include_query_params(
-        sampai=sampai, unduh=int(unduh), tanda=tanda
-    )
-    return TautanKeluar(url=str(url), berlaku_sampai=datetime.fromtimestamp(sampai, ZONA).isoformat())
+    detik = pengaturan.tautan_menit * 60
+    sampai = sekarang_detik() + detik
+    # Mode R2: tautan langsung ke R2. Mode disk: tautan ke GET /api/berkas yang ditandatangani di sini.
+    url = berkas.penyimpanan.tautan_langsung(d.kunci_berkas, d.nama, d.tipe_isi, unduh, detik)
+    if url is None:
+        tanda = berkas.tanda_tangan(id, sampai, unduh)
+        url = str(
+            request.url_for("ambil_berkas", dokumen_id=id).include_query_params(
+                sampai=sampai, unduh=int(unduh), tanda=tanda
+            )
+        )
+    return TautanKeluar(url=url, berlaku_sampai=datetime.fromtimestamp(sampai, ZONA).isoformat())
 
 
 @router.get("/api/berkas/{dokumen_id}", name="ambil_berkas")
