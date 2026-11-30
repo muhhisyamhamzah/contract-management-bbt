@@ -115,12 +115,22 @@ function Admin() {
     }
   }
 
+  // Akun yang sedang diaktifkan lagi. Ref menahan klik kedua sebelum React sempat menggambar ulang.
+  const sedangAktifkan = useRef(new Set<string>())
+  const [mengaktifkan, setMengaktifkan] = useState<ReadonlySet<string>>(new Set())
+
   async function aktifkanLagi(a: Akun) {
+    if (sedangAktifkan.current.has(a.id)) return
+    sedangAktifkan.current.add(a.id)
+    setMengaktifkan(new Set(sedangAktifkan.current))
     try {
       await ubahAktifAkun(a.id, true)
       tampilkanToast(`Akun ${a.nama} aktif lagi.`)
     } catch (e) {
       if (!sesiBerganti(e)) tampilkanToast(pesanGalat(e))
+    } finally {
+      sedangAktifkan.current.delete(a.id)
+      setMengaktifkan(new Set(sedangAktifkan.current))
     }
   }
 
@@ -222,6 +232,7 @@ function Admin() {
                     key={a.id}
                     akun={a}
                     diriSendiri={a.id === pengguna.id}
+                    mengaktifkan={mengaktifkan.has(a.id)}
                     onResetSandi={() => setTargetReset(a)}
                     onHapus={() => setTargetHapus(a)}
                     onAturEmail={() => setTargetEmail(a)}

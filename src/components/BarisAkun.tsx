@@ -12,6 +12,8 @@ type Props = {
   akun: Akun
   /** true kalau ini akun admin yang sedang masuk (tidak boleh menonaktifkan diri sendiri). */
   diriSendiri: boolean
+  /** true selagi akun nonaktif ini sedang diaktifkan lagi di server. */
+  mengaktifkan?: boolean
   onResetSandi: () => void
   onUbahAktif: () => void
   /** Hanya dipanggil untuk akun nonaktif. */
@@ -19,7 +21,7 @@ type Props = {
   onAturEmail: () => void
 }
 
-function BarisAkun({ akun, diriSendiri, onResetSandi, onUbahAktif, onHapus, onAturEmail }: Props) {
+function BarisAkun({ akun, diriSendiri, mengaktifkan = false, onResetSandi, onUbahAktif, onHapus, onAturEmail }: Props) {
   const admin = akun.peran === 'admin'
 
   return (
@@ -61,13 +63,15 @@ function BarisAkun({ akun, diriSendiri, onResetSandi, onUbahAktif, onHapus, onAt
       </span>
 
       <span className="flex flex-none items-center gap-2 max-sm:w-full max-sm:pl-15">
+        {/* aria-live: perubahan Nonaktif → Mengaktifkan… → Aktif dibacakan pembaca layar. */}
         <span
+          aria-live="polite"
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
             akun.aktif ? 'bg-berjalan-latar text-berjalan-teks' : 'bg-selesai-latar text-selesai-teks'
           }`}
         >
           <span aria-hidden="true" className={`size-1.5 rounded-full ${akun.aktif ? 'bg-berjalan' : 'bg-selesai'}`} />
-          {akun.aktif ? 'Aktif' : 'Nonaktif'}
+          {akun.aktif ? 'Aktif' : mengaktifkan ? 'Mengaktifkan…' : 'Nonaktif'}
         </span>
         <button
           type="button"

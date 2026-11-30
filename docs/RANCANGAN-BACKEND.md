@@ -222,7 +222,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 - `sandiSementara` hanya muncul sekali di jawaban itu dan tidak disimpan dalam bentuk asli.
 - Admin tidak bisa menonaktifkan atau menghapus dirinya sendiri, dan admin aktif terakhir tidak bisa dinonaktifkan
   → 409 `ADMIN_TERAKHIR`. Ini mencegah tidak ada lagi yang bisa mengelola akun.
-- `alasan` harus salah satu dari `ALASAN_NONAKTIF` (`src/lib/akun.ts`). Daftarnya dipindah ke backend dan frontend
+- `alasan` harus salah satu dari `ALASAN_NONAKTIF` (`backend/app/aturan_akun.py`, dulu di `src/lib/akun.ts`). Daftarnya dipindah ke backend dan frontend
   memintanya lewat `GET /akun/alasan-nonaktif`, supaya hanya ada satu daftar.
 - Tipe `Akun` di frontend kehilangan field `sandi` (hanya untuk data contoh).
 - **Sudah dibuat (fase 5, 26 Nov 2026)**, `backend/app/routers/akun.py` + `app/aturan_akun.py`. Kode galat:

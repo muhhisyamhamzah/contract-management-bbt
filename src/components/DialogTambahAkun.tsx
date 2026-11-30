@@ -19,6 +19,35 @@ type Props = {
   onSimpan: (isi: IsianAkunBaru) => Promise<void>
 }
 
+/** Urutan kolom di layar: fokus pindah ke kolom salah yang paling atas. */
+const URUTAN_KOLOM = [
+  ['nama', 'akun-nama'],
+  ['email', 'akun-email'],
+  ['emailNotifikasi', 'akun-email-pengingat'],
+  ['jabatan', 'akun-jabatan'],
+] as const
+
+/** Memeriksa isian di browser. Mengembalikan pesan per kolom; kosong berarti sah. */
+function periksa(isi: IsianAkunBaru, akun: { email: string }[]): Partial<Record<keyof IsianAkunBaru, string>> {
+  const galat: Partial<Record<keyof IsianAkunBaru, string>> = {}
+  const email = isi.email.trim()
+  if (!isi.nama.trim()) galat.nama = 'Isi nama lengkap pemilik akun.'
+  if (!email) galat.email = 'Isi email kantor, misalnya nama@banktanah.id.'
+  else if (!/^\S+@\S+\.\S+$/.test(email)) galat.email = 'Format email belum benar, misalnya nama@banktanah.id.'
+  else if (akun.some((a) => a.email.toLowerCase() === email.toLowerCase()))
+    galat.email = 'Email ini sudah punya akun. Pakai Reset sandi kalau pemiliknya lupa kata sandi.'
+  if (!isi.jabatan.trim()) galat.jabatan = 'Isi jabatan, misalnya Tim Pengadaan.'
+  const galatEmailPengingat = cekEmailNotifikasi(isi.emailNotifikasi ?? '', email)
+  if (galatEmailPengingat) galat.emailNotifikasi = galatEmailPengingat
+  return galat
+}
+
+/** Memindah fokus ke kolom salah pertama, setelah pesan galatnya tergambar (supaya ikut dibacakan). */
+function fokusKolomSalah(salah: (kolom: keyof IsianAkunBaru) => boolean) {
+  const target = URUTAN_KOLOM.find(([kolom]) => salah(kolom))
+  if (target) requestAnimationFrame(() => document.getElementById(target[1])?.focus())
+}
+
 const ISIAN_AWAL: IsianAkunBaru = { nama: '', email: '', jabatan: 'Tim Pengadaan', peran: 'pengguna', emailNotifikasi: '' }
 
 function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
@@ -29,17 +58,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
   // Galat terakhir dari server: pesan per kolom, atau satu pesan umum.
   const [galatServer, setGalatServer] = useState<unknown>(null)
 
-  const galat: Partial<Record<keyof IsianAkunBaru, string>> = {}
-  if (sudahDicoba) {
-    if (!isi.nama.trim()) galat.nama = 'Isi nama lengkap pemilik akun.'
-    if (!isi.email.trim()) galat.email = 'Isi email kantor, misalnya nama@banktanah.id.'
-    else if (!/^\S+@\S+\.\S+$/.test(isi.email.trim())) galat.email = 'Format email belum benar, misalnya nama@banktanah.id.'
-    else if (akun.some((a) => a.email.toLowerCase() === isi.email.trim().toLowerCase()))
-      galat.email = 'Email ini sudah punya akun. Pakai Reset sandi kalau pemiliknya lupa kata sandi.'
-    if (!isi.jabatan.trim()) galat.jabatan = 'Isi jabatan, misalnya Tim Pengadaan.'
-    const galatEmailPengingat = cekEmailNotifikasi(isi.emailNotifikasi ?? '', isi.email.trim())
-    if (galatEmailPengingat) galat.emailNotifikasi = galatEmailPengingat
-  }
+  const galat: Partial<Record<keyof IsianAkunBaru, string>> = sudahDicoba ? periksa(isi, akun) : {}
   // Pesan server untuk kolom yang tidak ditolak di browser (misalnya email ganda akibat admin lain).
   for (const kolom of ['nama', 'email', 'jabatan', 'emailNotifikasi'] as const) {
     const pesan = pesanKolom(galatServer, kolom)
@@ -65,15 +84,13 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
   async function simpan() {
     if (memproses) return
     setSudahDicoba(true)
+    const galatBrowser = periksa(isi, akun)
+    if (Object.keys(galatBrowser).length > 0) {
+      fokusKolomSalah((kolom) => Boolean(galatBrowser[kolom]))
+      return
+    }
     const nama = isi.nama.trim()
     const email = isi.email.trim()
-    const sah =
-      nama &&
-      /^\S+@\S+\.\S+$/.test(email) &&
-      !akun.some((a) => a.email.toLowerCase() === email.toLowerCase()) &&
-      isi.jabatan.trim() &&
-      !cekEmailNotifikasi(isi.emailNotifikasi ?? '', email)
-    if (!sah) return
     setGalatServer(null)
     setMemproses(true)
     try {
@@ -81,7 +98,10 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
       setIsi(ISIAN_AWAL)
       setSudahDicoba(false)
     } catch (e) {
-      if (!sesiBerganti(e)) setGalatServer(e)
+      if (!sesiBerganti(e)) {
+        setGalatServer(e)
+        fokusKolomSalah((kolom) => Boolean(pesanKolom(e, kolom)))
+      }
     } finally {
       setMemproses(false)
     }
@@ -116,7 +136,6 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
               spellCheck={false}
               value={isi.email}
               onChange={(e) => ubah({ email: e.target.value })}
-              placeholder="nama@banktanah.id"
               className={`${KELAS_ISIAN} h-11`}
             />
           )}
