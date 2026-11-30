@@ -135,7 +135,7 @@ class PercobaanMasuk(Base):
 
 
 class Dokumen(Base):
-    """File kontrak. Isinya di berkas.py (disk sekarang, R2 di fase 4); di sini hanya keterangannya."""
+    """File kontrak. Isinya di disk atau R2 (berkas.py, PENYIMPANAN); di sini hanya keterangannya."""
 
     __tablename__ = "dokumen"
     __table_args__ = (

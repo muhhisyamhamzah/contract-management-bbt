@@ -28,7 +28,8 @@ backend/
     batas_masuk.py         pembatasan percobaan masuk
     deps.py                akun_masuk(), wajib_admin()
     riwayat.py             catat_riwayat(), dipanggil di setiap perubahan
-    berkas.py              simpan/hapus file + tautan bertanda tangan (disk server sekarang, R2 di fase 4)
+    berkas.py              pintu penyimpanan file: disk atau R2 (PENYIMPANAN), aturan tampil, tautan /api/berkas
+    berkas_r2.py           penyimpanan Cloudflare R2 (boto3), tautan R2 bertanda tangan
     versi.py               simpan versi kontrak di PKS/adendum (padanan src/lib/versiKontrak.ts)
     pengingat.py           jadwal 3-2-1 bulan + pengiriman (padanan TAHAP_PENGINGAT_BULAN)
     routers/  auth.py kontrak.py dokumen.py akun.py riwayat.py notifikasi.py push.py
@@ -66,6 +67,7 @@ Folder `backend/` ada di repo yang sama dengan frontend, seperti Sismon.
   | 404 | Data tidak ada | `TIDAK_DITEMUKAN` |
   | 409 | Bentrok dengan keadaan data | `NOMOR_PKS_DIPAKAI`, `DATA_SUDAH_BERUBAH`, `AKUN_MASIH_AKTIF` |
   | 413 | File terlalu besar | `BERKAS_TERLALU_BESAR` |
+  | 503 | Penyimpanan file (R2) tidak bisa dihubungi saat unggah | `PENYIMPANAN_GAGAL` |
   | 422 | Isian tidak sah | `ISIAN_TIDAK_SAH` |
   | 423 | Akun dikunci sementara | `TERKUNCI` (+ `sisaDetik`) |
   | 500 | Galat server (tanpa rincian teknis) | `GALAT_SERVER` |
@@ -121,7 +123,7 @@ Indeks: `tanggal_berakhir` (pengingat). [TERBUKA] Termin pembayaran **tidak** di
 | ukuran | bigint | byte |
 | tipe_isi | varchar | content-type dari unggahan. Dikirim ke website sebagai `tipeIsi` supaya pratinjau diputuskan dengan aturan yang sama dengan server (26 Nov 2026). |
 | tanggal | date | tanggal unggah |
-| kunci_berkas | varchar unik | `kontrak/{kontrakId}/{uuid}`; nama asli tidak dipakai di kunci. (Dulu `kunci_r2`; sampai fase 4 file ada di disk server.) |
+| kunci_berkas | varchar unik | `kontrak/{kontrakId}/{uuid}`; nama asli tidak dipakai di kunci. (Dulu `kunci_r2`.) Kuncinya sama di disk dan R2. |
 | versi | jsonb null | isi `VersiKontrak` saat dokumen ini berlaku (lihat bagian 5) |
 | diunggah_oleh | FK akun null, ON DELETE SET NULL | |
 
@@ -204,7 +206,9 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
   Lebih dari itu → 413.
 - Semua jenis file boleh (CLAUDE.md), tetapi `Content-Disposition` unduhan selalu `attachment` untuk jenis selain
   PDF dan gambar, supaya file HTML atau SVG tidak dijalankan di browser.
-- Tautan R2 bertanda tangan berlaku 10 menit [ASUMSI]. `unduh=true` menambahkan nama file asli di tautan.
+- Tautan R2 bertanda tangan berlaku `TAUTAN_MENIT` (10 menit) [ASUMSI]. Jenis isi dan `Content-Disposition` di tautan
+  mengikuti aturan yang sama dengan mode disk (`berkas.aturan_tampil`). Di mode R2, `GET /api/berkas/{id}` menjawab 404
+  karena tautan langsung menuju R2. File lama dipindah dengan `backend/pindah_berkas_ke_r2.py`.
 - Tidak ada endpoint hapus dokumen, karena purwarupa juga tidak punya. PKS lama tetap disimpan sebagai riwayat.
 
 ### Akun (admin)
@@ -302,7 +306,9 @@ DATABASE_URL_MIGRASI=...  # alamat "direct" Neon untuk Alembic (migrasi tidak le
 DATABASE_URL_UJI=...      # alamat direct branch Neon "uji", hanya untuk pytest
 JWT_SECRET=...            JWT_MENIT=720
 LAMA_KUNCI_DETIK=300      # lama akun dikunci setelah 5 kali salah sandi
-R2_ACCOUNT_ID=...  R2_ACCESS_KEY=...  R2_SECRET_KEY=...  R2_BUCKET=...  R2_URL_MENIT=10
+PENYIMPANAN=disk          # atau r2; r2 wajib mengisi keempat kunci di bawah
+R2_ACCOUNT_ID=...  R2_ACCESS_KEY=...  R2_SECRET_KEY=...  R2_BUCKET=...
+TAUTAN_MENIT=10           # lama tautan pratinjau/unduh berlaku (disk dan R2)
 MAKS_UKURAN_BERKAS_MB=25
 SMTP_HOST=...  SMTP_PORT=587  SMTP_USER=...  SMTP_SANDI=...  SMTP_PENGIRIM=...
 VAPID_PUBLIK=...  VAPID_PRIVAT=...  VAPID_KONTAK=mailto:...
@@ -323,7 +329,9 @@ ASAL_FRONTEND=https://...   # CORS
    **Backend sudah (25 Nov 2026, rencana 3A)**, termasuk dokumen, adendum, versi, dan Idempotency-Key dari langkah 4,
    dengan file di disk server (keputusan Hisyam). **Frontend sudah (26 Nov 2026, rencana 3B)**: Beranda, Kontrak,
    Detail, form, dan Catat adendum memakai API ini. Yang masih di browser saja: notifikasi dibaca (fase 6).
-4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi. Sisa: pindah penyimpanan dari disk ke R2.
+4. Dokumen dan R2: unggah, tautan, PKS pengganti, adendum, versi. **Sudah (30 Nov 2026, rencana fase 4)**: penyimpanan
+   R2 dipilih lewat `PENYIMPANAN=r2`, tautan langsung dari R2, skrip pindah file lama. Sisa: buat bucket R2, isi `.env`,
+   jalankan skrip pindah (belum ada akun R2; bawaan tetap disk).
 5. Akun (admin) dan Profil. **Sudah (26 Nov 2026, rencana fase 5)**: backend `/api/akun`, dan menu Admin serta email
    pengingat di Profil memakai API ini. Akun contoh `src/data/akunContoh.ts` dihapus.
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email.

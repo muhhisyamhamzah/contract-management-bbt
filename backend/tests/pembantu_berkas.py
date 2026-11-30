@@ -23,3 +23,6 @@ class PenyimpananMemori:
 
     def tautan_langsung(self, kunci: str, nama: str, tipe_isi: str, unduh: bool, detik: int) -> str | None:
         return f"https://r2.contoh/{kunci}?unduh={int(unduh)}&detik={detik}"
+
+    def ada(self, kunci: str) -> bool:
+        return kunci in self.isi
