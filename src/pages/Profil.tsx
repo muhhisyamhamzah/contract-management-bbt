@@ -50,7 +50,7 @@ function Profil() {
         <section aria-label="Akun" className={`${KELAS_KOTAK} flex flex-wrap items-center gap-4 px-5 py-5 md:gap-5 md:px-7`}>
           <span
             aria-hidden="true"
-            className="flex size-16 flex-none items-center justify-center rounded-2xl bg-galaxy-900 text-[22px] font-bold text-white md:size-[72px] md:text-[24px]"
+            className="flex size-16 flex-none items-center justify-center rounded-2xl bg-galaxy-900 text-[22px] font-bold text-white md:size-[72px]"
           >
             {inisial(pengguna.nama)}
           </span>

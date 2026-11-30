@@ -125,13 +125,14 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
         )}
         <IsianForm id="akun-nama" label="Nama lengkap" wajib galat={galat.nama}>
           {(props) => (
-            <input {...props} type="text" value={isi.nama} onChange={(e) => ubah({ nama: e.target.value })} className={`${KELAS_ISIAN} h-11`} />
+            <input {...props} type="text" autoComplete="off" value={isi.nama} onChange={(e) => ubah({ nama: e.target.value })} className={`${KELAS_ISIAN} h-11`} />
           )}
         </IsianForm>
         <IsianForm id="akun-email" label="Email kantor" wajib galat={galat.email}>
           {(props) => (
             <input
               {...props}
+              autoComplete="off"
               type="email"
               spellCheck={false}
               value={isi.email}
@@ -149,6 +150,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
           {(props) => (
             <input
               {...props}
+              autoComplete="off"
               type="email"
               spellCheck={false}
               value={isi.emailNotifikasi ?? ''}
@@ -162,6 +164,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
             {(props) => (
               <input
                 {...props}
+                autoComplete="off"
                 type="text"
                 value={isi.jabatan}
                 onChange={(e) => ubah({ jabatan: e.target.value })}

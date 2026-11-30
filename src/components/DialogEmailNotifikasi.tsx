@@ -86,7 +86,8 @@ function IsiDialog({ akun, diriSendiri, onTutup }: { akun: Akun; diriSendiri: bo
           <input
             {...props}
             type="email"
-            autoComplete="email"
+            // Akun orang lain (dari Admin): jangan tawarkan email admin sendiri.
+            autoComplete={diriSendiri ? 'email' : 'off'}
             spellCheck={false}
             value={isi}
             onChange={(e) => {
