@@ -1,8 +1,9 @@
 """Pengaturan aplikasi, dibaca dari backend/.env (contohnya di .env.contoh)."""
 from functools import lru_cache
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 JWT_SECRET_BAWAAN = "ganti-dengan-teks-acak-yang-panjang"
@@ -25,8 +26,15 @@ class Pengaturan(BaseSettings):
     # Alamat frontend yang boleh memanggil API (CORS), dipisah koma.
     asal_frontend: str = "http://localhost:5173"
 
-    # File kontrak disimpan di folder ini (relatif terhadap folder backend/) sampai fase 4 memakai Cloudflare R2.
+    # Tempat file kontrak: "disk" (folder_berkas di server) atau "r2" (Cloudflare R2, isi empat kunci R2 di bawah).
+    penyimpanan: Literal["disk", "r2"] = "disk"
+    # Mode disk: file disimpan di folder ini (relatif terhadap folder backend/, tidak di-commit).
     folder_berkas: str = "berkas"
+    # Mode r2: dari Cloudflare dashboard → R2 → Manage API tokens (izin Object Read & Write untuk bucket ini saja).
+    r2_account_id: str = ""
+    r2_access_key: str = ""
+    r2_secret_key: str = ""
+    r2_bucket: str = ""
     # [ASUMSI] batas ukuran satu file; batas resmi masih ditanyakan ke atasan.
     maks_ukuran_berkas_mb: int = 25
     # Lama tautan file (pratinjau dan unduh) berlaku, dalam menit.
@@ -43,6 +51,22 @@ class Pengaturan(BaseSettings):
                 'python -c "import secrets; print(secrets.token_hex(32))"'
             )
         return nilai
+
+    @model_validator(mode="after")
+    def _kunci_r2_lengkap(self) -> "Pengaturan":
+        # Mode R2 tanpa kunci lengkap akan gagal saat unggah pertama; lebih jelas kalau server menolak menyala.
+        if self.penyimpanan == "r2":
+            kosong = [
+                nama.upper()
+                for nama in ("r2_account_id", "r2_access_key", "r2_secret_key", "r2_bucket")
+                if not getattr(self, nama).strip()
+            ]
+            if kosong:
+                raise ValueError(
+                    f"PENYIMPANAN=r2 tetapi kunci ini kosong di backend/.env: {', '.join(kosong)}. "
+                    "Isi semuanya, atau pakai PENYIMPANAN=disk."
+                )
+        return self
 
     @property
     def daftar_asal(self) -> list[str]:

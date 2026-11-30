@@ -11,3 +11,5 @@ bcrypt==5.0.0
 tzdata==2026.4
 # Unggah file (multipart/form-data). Diizinkan Hisyam 25 Nov 2026.
 python-multipart==0.0.34
+# Cloudflare R2 lewat API S3 (fase 4). Diizinkan Hisyam 30 Nov 2026.
+boto3==1.44.15
