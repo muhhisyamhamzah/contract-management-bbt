@@ -10,7 +10,10 @@ JWT_SECRET_BAWAAN = "ganti-dengan-teks-acak-yang-panjang"
 
 
 class Pengaturan(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # hide_input_in_errors: galat pengaturan tidak mencetak isi .env (kunci R2, alamat database) ke log server.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     # Neon: aplikasi memakai alamat pooled (-pooler); migrasi Alembic memakai alamat direct.
     database_url: str = "postgresql+psycopg://localhost/contract_bbt"

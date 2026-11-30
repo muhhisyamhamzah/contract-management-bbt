@@ -30,3 +30,11 @@ def test_r2_tanpa_salah_satu_kunci_ditolak_dengan_nama_kuncinya(kosong):
 def test_penyimpanan_lain_ditolak():
     with pytest.raises(ValidationError):
         Pengaturan(_env_file=None, jwt_secret=RAHASIA, penyimpanan="s3")
+
+
+def test_galat_pengaturan_tidak_mencetak_nilai_rahasia():
+    with pytest.raises(ValidationError) as e:
+        Pengaturan(_env_file=None, jwt_secret=RAHASIA, penyimpanan="r2", **{**LENGKAP, "r2_secret_key": "rahasia-contoh-ujungnya", "r2_bucket": ""})
+    # pydantic mencetak potongan awal dan akhir isian (input_value); rahasia tidak boleh ikut ke log server.
+    assert "input_value" not in str(e.value) and "ngnya" not in str(e.value) and "rrrr" not in str(e.value)
+    assert "R2_BUCKET" in str(e.value)

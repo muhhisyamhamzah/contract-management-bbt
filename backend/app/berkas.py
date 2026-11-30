@@ -125,7 +125,7 @@ def pilih_penyimpanan(p: Pengaturan) -> Penyimpanan:
         # Diimpor di sini supaya mode disk (dan uji lama) tidak perlu memuat boto3.
         from app.berkas_r2 import PenyimpananR2, buat_klien_r2
 
-        return PenyimpananR2(buat_klien_r2(p), p.r2_bucket)
+        return PenyimpananR2(buat_klien_r2(p), p.r2_bucket, buat_klien_r2(p, cepat=True))
     return PenyimpananDisk(FOLDER)
 
 

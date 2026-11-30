@@ -93,3 +93,19 @@ def test_pilih_penyimpanan_r2():
 
     s = pilih_penyimpanan(_p())
     assert isinstance(s, PenyimpananR2) and s.bucket == "bucket-contoh"
+
+
+def test_hapus_memakai_klien_cepat_tanpa_ulang():
+    # R2 lambat tidak boleh menahan jawaban hapus kontrak melewati batas tunggu website (15 detik).
+    s = __import__("app.berkas", fromlist=["pilih_penyimpanan"]).pilih_penyimpanan(_p())
+    c = s.klien_hapus.meta.config
+    assert c.retries["total_max_attempts"] == 1 and c.connect_timeout == 3 and c.read_timeout == 5
+    assert s.klien.meta.config.retries["total_max_attempts"] == 3  # unggah tetap boleh diulang
+
+
+def test_hapus_lewat_klien_hapus():
+    klien, klien_hapus = buat_klien_r2(_p()), buat_klien_r2(_p(), cepat=True)
+    with Stubber(klien_hapus) as stub:
+        stub.add_response("delete_object", {}, {"Bucket": "bucket-contoh", "Key": "kontrak/1/a"})
+        PenyimpananR2(klien, "bucket-contoh", klien_hapus).hapus("kontrak/1/a")
+        stub.assert_no_pending_responses()

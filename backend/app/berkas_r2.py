@@ -19,7 +19,9 @@ from app.galat import GalatApi
 log = logging.getLogger(__name__)
 
 
-def buat_klien_r2(p: Pengaturan):
+def buat_klien_r2(p: Pengaturan, cepat: bool = False):
+    """Klien R2. `cepat=True` untuk hapus: sekali coba dan batas tunggu pendek, karena hapus kontrak menunggu
+    penghapusan file sebelum menjawab dan website hanya menunggu 15 detik. File yang gagal dihapus cukup dicatat."""
     return boto3.client(
         "s3",
         endpoint_url=f"https://{p.r2_account_id}.r2.cloudflarestorage.com",
@@ -30,9 +32,10 @@ def buat_klien_r2(p: Pengaturan):
             signature_version="s3v4",
             # Alamat gaya path (akun.r2.../bucket/kunci): satu nama host untuk semua bucket.
             s3={"addressing_style": "path"},
-            connect_timeout=5,
-            read_timeout=30,
-            retries={"max_attempts": 3, "mode": "standard"},
+            connect_timeout=3 if cepat else 5,
+            read_timeout=5 if cepat else 30,
+            # total_max_attempts menghitung percobaan pertama juga: 3 = coba sekali + ulang dua kali.
+            retries={"total_max_attempts": 1 if cepat else 3, "mode": "standard"},
             # Checksum tambahan boto3 baru belum tentu diterima R2; cukup dihitung kalau API mewajibkan.
             request_checksum_calculation="when_required",
             response_checksum_validation="when_required",
@@ -41,9 +44,10 @@ def buat_klien_r2(p: Pengaturan):
 
 
 class PenyimpananR2:
-    def __init__(self, klien, bucket: str):
+    def __init__(self, klien, bucket: str, klien_hapus=None):
         self.klien = klien
         self.bucket = bucket
+        self.klien_hapus = klien_hapus or klien
 
     def simpan(self, kunci: str, isi: BinaryIO, tipe_isi: str) -> None:
         # Aliran unggahan bisa sudah terbaca sebagian (cek ukuran); kirim dari awal.
@@ -56,7 +60,7 @@ class PenyimpananR2:
 
     def hapus(self, kunci: str) -> None:
         try:
-            self.klien.delete_object(Bucket=self.bucket, Key=kunci)
+            self.klien_hapus.delete_object(Bucket=self.bucket, Key=kunci)
         except Exception:
             log.exception("Berkas %s gagal dihapus dari R2; perlu dibersihkan manual.", kunci)
 

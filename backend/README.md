@@ -29,12 +29,14 @@ Pindah dari disk ke R2:
 
 1. Di Cloudflare dashboard → R2, buat satu bucket, lalu **Manage API tokens** → token dengan izin
    **Object Read & Write** untuk bucket itu saja.
-2. Isi di `.env`: `PENYIMPANAN=r2`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET`. Server menolak
-   menyala kalau salah satunya kosong.
+2. **Matikan backend dulu**, supaya tidak ada file baru yang masuk ke disk selama pindah. Lalu isi di `.env`:
+   `PENYIMPANAN=r2`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET`. Server menolak menyala kalau
+   salah satunya kosong.
 3. Jalankan `.venv/bin/python pindah_berkas_ke_r2.py`. Aman diulang; file yang sudah ada di R2 dilewati, file di disk
    tidak dihapus.
-4. Nyalakan ulang backend, buka pratinjau dan unduh beberapa dokumen. Setelah benar, folder `berkas/` boleh disimpan
-   sebagai cadangan atau dihapus.
+4. Nyalakan backend, lalu buka pratinjau dan unduh beberapa dokumen.
+5. Jalankan skripnya sekali lagi. Folder `berkas/` baru boleh dihapus kalau hasilnya `Dipindah: 0` dan `hilang: 0`;
+   kalau tidak, simpan foldernya sebagai cadangan.
 
 - Batas ukuran satu file: `MAKS_UKURAN_BERKAS_MB` (bawaan 25, [ASUMSI] sampai atasan menetapkan).
 - Tautan pratinjau dan unduh berlaku `TAUTAN_MENIT` menit (bawaan 10).
