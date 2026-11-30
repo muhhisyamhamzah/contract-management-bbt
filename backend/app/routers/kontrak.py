@@ -141,7 +141,7 @@ def simpan_dokumen_baru(
     """Menulis file ke penyimpanan lalu menambah barisnya. Mengembalikan (dokumen, kunci) supaya pemanggil bisa
     menghapus file kalau transaksi gagal."""
     kunci = berkas.buat_kunci(k.id)
-    berkas.simpan_berkas(kunci, masuk.aliran)
+    berkas.simpan_berkas(kunci, masuk.aliran, masuk.tipe_isi)
     d = Dokumen(
         nama=masuk.nama,
         jenis=jenis,

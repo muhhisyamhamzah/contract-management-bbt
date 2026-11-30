@@ -62,3 +62,26 @@ def test_permintaan_lebih_besar_dari_batas_ditolak_413_sebelum_dibaca(klien, mon
     assert r.status_code == 413
     assert r.json() == {"detail": "Ukuran file melebihi 1 MB.", "kode": "BERKAS_TERLALU_BESAR"}
     assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_aturan_tampil():
+    from app.berkas import Tampilan, aturan_tampil
+
+    assert aturan_tampil("application/pdf", False) == Tampilan("inline", "application/pdf", False)
+    assert aturan_tampil("image/png", False) == Tampilan("inline", "image/png", True)
+    assert aturan_tampil("application/pdf", True) == Tampilan("attachment", "application/pdf", True)
+    assert aturan_tampil("text/html", False) == Tampilan("attachment", "application/octet-stream", True)
+
+
+def test_disposisi_header_nama_non_ascii_dan_kutip():
+    from app.berkas import disposisi_header
+
+    h = disposisi_header("attachment", 'BAST "Contoh" Ü.pdf')
+    assert h == "attachment; filename=\"BAST _Contoh_ _.pdf\"; filename*=UTF-8''BAST%20%22Contoh%22%20%C3%9C.pdf"
+
+
+def test_penyimpanan_bawaan_disk_tanpa_tautan_langsung(folder_berkas):
+    from app import berkas
+
+    assert isinstance(berkas.penyimpanan, berkas.PenyimpananDisk)
+    assert berkas.penyimpanan.tautan_langsung("kontrak/1/a", "x.pdf", "application/pdf", False, 600) is None

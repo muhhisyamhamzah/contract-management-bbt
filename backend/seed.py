@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import ZONA
+from app.config import ZONA, pengaturan
 from app import berkas
 from app.format import hari_ini
 from app.models import Akun, Dokumen, Kontrak
@@ -203,7 +203,7 @@ def isi_kontrak_contoh(db: Session) -> list[str]:
         for jenis, nama_file, tanggal, versi in c["dokumen"]:
             isi = pdf_contoh(nama_file)
             kunci = berkas.buat_kunci(k.id)
-            berkas.simpan_berkas(kunci, io.BytesIO(isi))
+            berkas.simpan_berkas(kunci, io.BytesIO(isi), "application/pdf")
             db.add(Dokumen(
                 kontrak_id=k.id, nama=nama_file, jenis=jenis, ukuran=len(isi), tipe_isi="application/pdf",
                 tanggal=tanggal, kunci_berkas=kunci, versi=_teks_versi(versi) if versi else None,
@@ -234,7 +234,8 @@ def main() -> None:
             db.commit()
     print(f"{len(dibuat)} akun dibuat: {', '.join(dibuat) or '-'}")
     if a.contoh:
-        print(f"{len(kontrak)} kontrak contoh dibuat. File contohnya di {berkas.FOLDER}.")
+        tempat = berkas.FOLDER if pengaturan.penyimpanan == "disk" else f"bucket R2 {pengaturan.r2_bucket}"
+        print(f"{len(kontrak)} kontrak contoh dibuat. File contohnya di {tempat}.")
         print(f"Sandi akun contoh: {SANDI_CONTOH}")
 
 
