@@ -6,6 +6,7 @@ Galat apa pun menjadi GagalKirim, supaya kirim_pengingat.py bisa mencoba lagi be
 """
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
 
@@ -29,14 +30,17 @@ def kirim_email(ke: str, subjek: str, isi: str, p: Pengaturan = pengaturan) -> N
     pesan["To"] = ke
     pesan["Subject"] = subjek
     pesan.set_content(isi)
+    # Sertifikat server SMTP wajib diperiksa. Bawaan smtplib TIDAK memeriksanya, sehingga sandi SMTP bisa dicuri
+    # siapa pun yang menyamar sebagai server di jaringan.
+    konteks = ssl.create_default_context()
     try:
         if p.smtp_port == 465:
-            koneksi = smtplib.SMTP_SSL(p.smtp_host, p.smtp_port, timeout=20)
+            koneksi = smtplib.SMTP_SSL(p.smtp_host, p.smtp_port, timeout=20, context=konteks)
         else:
             koneksi = smtplib.SMTP(p.smtp_host, p.smtp_port, timeout=20)
         with koneksi as smtp:
             if p.smtp_port != 465:
-                smtp.starttls()
+                smtp.starttls(context=konteks)
             if p.smtp_user:
                 smtp.login(p.smtp_user, p.smtp_sandi)
             smtp.send_message(pesan)

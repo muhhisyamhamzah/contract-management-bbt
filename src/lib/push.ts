@@ -21,6 +21,15 @@ export function kunciKeBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(teks, (c) => c.charCodeAt(0))
 }
 
+/** true kalau langganan browser dibuat dengan kunci server yang sekarang. Setelah kunci VAPID diganti, semua push ke
+ *  langganan lama ditolak layanan push, jadi langganan itu harus dibuat ulang. */
+export function kunciSama(kunciLangganan: ArrayBuffer | null, kunciServer: string): boolean {
+  if (!kunciLangganan) return false
+  const a = new Uint8Array(kunciLangganan)
+  const b = kunciKeBytes(kunciServer)
+  return a.length === b.length && a.every((nilai, i) => nilai === b[i])
+}
+
 function didukung(): boolean {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
@@ -36,11 +45,17 @@ async function simpanDiServer(langganan: PushSubscription): Promise<void> {
 /** Keadaan notifikasi perangkat untuk akun yang sedang masuk. */
 export async function bacaKeadaanPush(): Promise<KeadaanPush> {
   if (!didukung()) return 'tidak-didukung'
-  if (!(await ambilKunci())) return 'server-belum'
+  const kunci = await ambilKunci()
+  if (!kunci) return 'server-belum'
   if (Notification.permission === 'denied') return 'ditolak'
   const daftar = await navigator.serviceWorker.getRegistration('/')
   const langganan = await daftar?.pushManager.getSubscription()
   if (!langganan || Notification.permission !== 'granted') return 'mati'
+  // Kunci server sudah diganti: langganan ini tidak bisa menerima push lagi. Dilepas, lalu pengguna mengizinkan ulang.
+  if (!kunciSama(langganan.options.applicationServerKey, kunci)) {
+    await matikanPush()
+    return 'mati'
+  }
   // Dicatat ulang untuk akun ini (aman diulang): langganan browser bisa saja tercatat untuk akun lain.
   await simpanDiServer(langganan)
   return 'aktif'

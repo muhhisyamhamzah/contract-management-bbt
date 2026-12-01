@@ -308,7 +308,9 @@ di log untuk dibersihkan, tanpa membatalkan penghapusan.
   - Satu push per kontrak; lebih dari 3 sekaligus diringkas menjadi satu push "N kontrak perlu diurus".
   - Akun tanpa langganan push tidak diklaim kanal push, jadi browser yang baru diizinkan tetap menerima tahap itu.
   - Langganan yang dijawab 404/410 oleh layanan push dihapus.
-- Bawaan `EMAIL=log`: email hanya ditulis ke log sampai akun SMTP ada. Port 465 memakai SSL, port lain STARTTLS.
+- Bawaan `EMAIL=log`: email hanya ditulis ke log sampai akun SMTP ada, dan **tidak diklaim** di `pengingat_terkirim`,
+  supaya tahap yang sedang berjalan tetap dikirim setelah SMTP aktif. Port 465 memakai SSL, port lain STARTTLS; sertifikat
+  server selalu diperiksa (`ssl.create_default_context`).
 - [TERBUKA] Layanan email belum dipilih: SMTP kantor, atau layanan seperti Brevo/Resend. Cukup ganti isi `.env`.
 
 ## 7. Pengaturan (.env)

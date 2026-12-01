@@ -13,6 +13,8 @@ Aturan:
 - Satu email per akun, isinya seluruh isi lonceng hari ini (sama dengan "Lihat contoh email" di Profil).
 - Satu push per kontrak; lebih dari 3 sekaligus diringkas menjadi satu push.
 - Akun tanpa langganan push tidak diklaim kanal push, supaya browser yang baru diizinkan tetap menerima pengingat.
+- EMAIL=log: email tidak dikirim dan TIDAK dicatat terkirim, supaya setelah SMTP aktif tahap yang sedang berjalan
+  tetap dikirim lewat email.
 """
 import logging
 from collections.abc import Callable
@@ -23,6 +25,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.config import pengaturan
 from app.kirim_email import GagalKirim
 from app.kirim_email import kirim_email as kirim_email_asli
 from app.kirim_push import kirim_push as kirim_push_asli
@@ -69,7 +72,11 @@ def jalankan(
     hari_ini: date,
     kirim_email: Callable[[str, str, str], None] = kirim_email_asli,
     kirim_push: Callable[..., str] = kirim_push_asli,
+    email_aktif: bool | None = None,
 ) -> Laporan:
+    """`email_aktif` None = mengikuti EMAIL di .env (smtp → aktif, log → hanya dicatat di log, tanpa klaim)."""
+    if email_aktif is None:
+        email_aktif = pengaturan.email == "smtp"
     lap = Laporan()
     lonceng = susun_notifikasi(db.scalars(select(Kontrak).order_by(Kontrak.id)).all(), hari_ini)
     pengingat = [n for n in lonceng if n.jenis == "pengingat"]
@@ -78,7 +85,9 @@ def jalankan(
 
     for akun in db.scalars(select(Akun).where(Akun.aktif.is_(True)).order_by(Akun.id)).all():
         # Email.
-        baru = _klaim(db, akun.id, pengingat, "email")
+        if not email_aktif:
+            log.info("EMAIL=log: email pengingat untuk akun %s tidak dikirim dan tidak dicatat.", akun.id)
+        baru = _klaim(db, akun.id, pengingat, "email") if email_aktif else {}
         if baru:
             try:
                 kirim_email(akun.email_notifikasi or akun.email, *susun_email(akun.nama, lonceng))

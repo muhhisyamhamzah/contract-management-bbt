@@ -36,8 +36,8 @@ def kotak():
     return Kotak()
 
 
-def _jalan(db, kotak, hari=HARI_TAHAP_1):
-    return jalankan(db, hari, kirim_email=kotak.kirim_email, kirim_push=kotak.kirim_push)
+def _jalan(db, kotak, hari=HARI_TAHAP_1, email_aktif=True):
+    return jalankan(db, hari, kirim_email=kotak.kirim_email, kirim_push=kotak.kirim_push, email_aktif=email_aktif)
 
 
 def _langganan(db, akun, endpoint="https://push.contoh/1"):
@@ -178,3 +178,13 @@ def test_buat_kunci_vapid_bisa_dipakai_pywebpush():
     publik, privat = buat_kunci()
     assert len(publik) == 87 and "=" not in publik  # 65 byte titik EC, base64url tanpa padding
     assert Vapid02.from_string(private_key=privat).private_key is not None
+
+
+def test_mode_log_tidak_mengklaim_email_supaya_smtp_nanti_tetap_mengirim(db, buat_akun, kotak):
+    # EMAIL=log: email tidak dikirim, jadi tidak boleh dicatat terkirim. Setelah SMTP aktif, tahap ini tetap dikirim.
+    buat_akun()
+    simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
+    lap = _jalan(db, kotak, email_aktif=False)
+    assert lap.email == 0 and kotak.email == []
+    assert db.scalars(select(PengingatTerkirim)).all() == []
+    assert _jalan(db, kotak, date(2026, 11, 21)).email == 1

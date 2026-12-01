@@ -1,0 +1,10 @@
+{
+  "name": "Contract Management BBT",
+  "short_name": "Contract BBT",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAFAFC",
+  "theme_color": "#FAFAFC",
+  "icons": [{ "src": "/favicon.png", "sizes": "64x64", "type": "image/png" }]
+}

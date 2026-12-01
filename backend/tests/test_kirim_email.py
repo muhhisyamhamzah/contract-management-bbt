@@ -28,7 +28,7 @@ class SmtpTiruan:
     def __exit__(self, *_):
         return False
 
-    def starttls(self):
+    def starttls(self, context=None):
         self.urutan.append("starttls")
 
     def login(self, user, sandi):
@@ -74,3 +74,27 @@ def test_smtp_mati_jadi_gagal_kirim_tanpa_sandi(monkeypatch):
     with pytest.raises(GagalKirim) as e:
         kirim_email("wahyu@contoh.id", "S", "I", _p())
     assert "sandi-contoh-rahasia" not in str(e.value)
+
+
+def test_tls_memeriksa_sertifikat_server(monkeypatch):
+    import ssl
+
+    konteks = {}
+
+    class SmtpTls(SmtpTiruan):
+        def starttls(self, context=None):
+            konteks["starttls"] = context
+            super().starttls(context)
+
+    monkeypatch.setattr(modul.smtplib, "SMTP", SmtpTls)
+    kirim_email("wahyu@contoh.id", "S", "I", _p())
+    c = konteks["starttls"]
+    assert c is not None and c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname
+
+    def ssl_tiruan(host, port, timeout=None, context=None):
+        konteks["ssl"] = context
+        return SmtpTiruan(host, port, timeout)
+
+    monkeypatch.setattr(modul.smtplib, "SMTP_SSL", ssl_tiruan)
+    kirim_email("wahyu@contoh.id", "S", "I", _p(smtp_port=465))
+    assert konteks["ssl"].verify_mode == ssl.CERT_REQUIRED

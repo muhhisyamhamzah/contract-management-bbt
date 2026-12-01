@@ -54,11 +54,14 @@ CRON_TZ=Asia/Jakarta
 0 7 * * * cd /jalur/ke/backend && .venv/bin/python kirim_pengingat.py >> pengingat.log 2>&1
 ```
 
-- **Email.** Bawaan `EMAIL=log`: email tidak dikirim, hanya ditulis ke log (aman untuk mencoba). Setelah tim IT memberi
+- **Email.** Bawaan `EMAIL=log`: email tidak dikirim dan tidak dicatat terkirim, hanya ditulis ke log (aman untuk
+  mencoba). Jadi setelah SMTP aktif, pengingat yang sedang berjalan tetap dikirim lewat email. Setelah tim IT memberi
   akun SMTP, isi `EMAIL=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SANDI`, `SMTP_PENGIRIM` di `.env`.
+- Koneksi SMTP selalu memeriksa sertifikat server (TLS). Port 465 memakai SSL, port lain STARTTLS.
 - **Web Push.** Buat kunci sekali dengan `.venv/bin/python buat_kunci_vapid.py`, salin sendiri ketiga barisnya ke `.env`
   (jangan dibagikan), lalu nyalakan ulang backend. Pengguna mengizinkan notifikasi di halaman Profil website.
-  Mengganti kunci berarti semua browser harus mengizinkan lagi.
+  Mengganti kunci berarti semua browser harus mengizinkan lagi (Profil otomatis kembali ke "Belum aktif"). Di iPhone,
+  Web Push hanya jalan kalau website ditambahkan ke Layar Utama dari Safari (`public/manifest.webmanifest`).
 - Mencoba sekarang: `.venv/bin/python kirim_pengingat.py`. Menjalankannya dua kali di hari yang sama tidak mengirim dobel.
 
 ## Uji

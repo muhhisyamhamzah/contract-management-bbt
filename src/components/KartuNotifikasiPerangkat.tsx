@@ -14,7 +14,8 @@ const PENJELASAN: Record<KeadaanPush, string> = {
   aktif: 'Aktif. Pengingat kontrak muncul di perangkat ini walau website tertutup.',
   mati: 'Belum aktif. Izinkan supaya pengingat kontrak muncul di perangkat ini walau website tertutup.',
   ditolak: 'Browser menolak notifikasi. Izinkan dari pengaturan situs di browser, lalu muat ulang halaman ini.',
-  'tidak-didukung': 'Browser ini belum mendukung notifikasi. Di iPhone, tambahkan website ke Layar Utama dulu.',
+  'tidak-didukung':
+    'Browser ini belum mendukung notifikasi. Di iPhone (iOS 16.4 ke atas), buka lewat Safari, pilih Bagikan → Tambah ke Layar Utama, lalu buka dari ikon itu.',
   'server-belum': 'Notifikasi perangkat belum diaktifkan di server.',
 }
 
