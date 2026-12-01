@@ -1,8 +1,8 @@
 """Bentuk data masuk dan keluar API. Field camelCase, sama dengan src/types/kontrak.ts."""
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -207,3 +207,12 @@ class HalamanRiwayat(SkemaDasar):
     data: list[CatatanRiwayatKeluar]
     # id terakhir di halaman ini kalau masih ada halaman berikutnya (dipakai sebagai ?sebelum=), atau null.
     berikutnya: str | None
+
+
+# --- Notifikasi dan Web Push (fase 6) ---
+
+
+class IsianDibaca(SkemaDasar):
+    """Id notifikasi lonceng yang ditandai dibaca (id dari susunNotifikasi di website)."""
+
+    ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(max_length=500)
