@@ -2,7 +2,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -216,3 +216,31 @@ class IsianDibaca(SkemaDasar):
     """Id notifikasi lonceng yang ditandai dibaca (id dari susunNotifikasi di website)."""
 
     ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(max_length=500)
+
+
+class KunciLangganan(SkemaDasar):
+    p256dh: str = Field(min_length=1, max_length=200)
+    auth: str = Field(min_length=1, max_length=100)
+
+
+class IsianLangganan(SkemaDasar):
+    """Langganan browser, sama dengan PushSubscription.toJSON() (expirationTime diabaikan)."""
+
+    endpoint: str = Field(max_length=2000)
+    keys: KunciLangganan
+
+    @field_validator("endpoint")
+    @classmethod
+    def _harus_https(cls, nilai: str) -> str:
+        if not nilai.startswith("https://"):
+            raise ValueError("Alamat langganan push harus https.")
+        return nilai
+
+
+class IsianHapusLangganan(SkemaDasar):
+    endpoint: str = Field(max_length=2000)
+
+
+class KunciPublikKeluar(SkemaDasar):
+    # null = Web Push belum diatur di server (VAPID kosong).
+    kunci: str | None

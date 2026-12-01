@@ -10,7 +10,7 @@ from app.config import pengaturan
 from app.batas_ukuran import BatasUkuranPermintaan
 from app.galat import pasang_penangan
 from app.kompresi import KompresiJson
-from app.routers import akun, auth, dokumen, kontrak, notifikasi, riwayat
+from app.routers import akun, auth, dokumen, kontrak, notifikasi, push, riwayat
 
 app = FastAPI(
     title="API Contract Management BBT",
@@ -38,6 +38,7 @@ app.include_router(dokumen.router)
 app.include_router(riwayat.router)
 app.include_router(akun.router)
 app.include_router(notifikasi.router)
+app.include_router(push.router)
 
 
 @app.get("/api/cek", tags=["Lain-lain"])
