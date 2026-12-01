@@ -44,6 +44,23 @@ Pindah dari disk ke R2:
   selalu diunduh sebagai lampiran supaya tidak dijalankan di browser, di kedua mode.
 - R2 tidak bisa dihubungi saat unggah → `503 PENYIMPANAN_GAGAL`; kontrak tidak tersimpan setengah.
 
+## Pengingat harian (email dan Web Push)
+
+`kirim_pengingat.py` mengirim pengingat 3, 2, 1 bulan ke semua akun aktif, tepat sekali per tahap (aturannya di
+`docs/RANCANGAN-BACKEND.md` bagian 6). Jalankan sekali sehari pukul 07.00 WIB lewat cron di server:
+
+```
+CRON_TZ=Asia/Jakarta
+0 7 * * * cd /jalur/ke/backend && .venv/bin/python kirim_pengingat.py >> pengingat.log 2>&1
+```
+
+- **Email.** Bawaan `EMAIL=log`: email tidak dikirim, hanya ditulis ke log (aman untuk mencoba). Setelah tim IT memberi
+  akun SMTP, isi `EMAIL=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_SANDI`, `SMTP_PENGIRIM` di `.env`.
+- **Web Push.** Buat kunci sekali dengan `.venv/bin/python buat_kunci_vapid.py`, salin sendiri ketiga barisnya ke `.env`
+  (jangan dibagikan), lalu nyalakan ulang backend. Pengguna mengizinkan notifikasi di halaman Profil website.
+  Mengganti kunci berarti semua browser harus mengizinkan lagi.
+- Mencoba sekarang: `.venv/bin/python kirim_pengingat.py`. Menjalankannya dua kali di hari yang sama tidak mengirim dobel.
+
 ## Uji
 
 ```bash

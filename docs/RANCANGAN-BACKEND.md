@@ -31,9 +31,12 @@ backend/
     berkas.py              pintu penyimpanan file: disk atau R2 (PENYIMPANAN), aturan tampil, tautan /api/berkas
     berkas_r2.py           penyimpanan Cloudflare R2 (boto3), tautan R2 bertanda tangan
     versi.py               simpan versi kontrak di PKS/adendum (padanan src/lib/versiKontrak.ts)
-    pengingat.py           jadwal 3-2-1 bulan + pengiriman (padanan TAHAP_PENGINGAT_BULAN)
+    pengingat.py           jadwal 3-2-1 bulan + isi notifikasi/email (padanan susunNotifikasi, DialogContohEmail)
+    kirim_email.py         email pengingat: EMAIL=log (bawaan) atau smtp (smtplib)
+    kirim_push.py          satu Web Push ke satu langganan (pywebpush)
     routers/  auth.py kontrak.py dokumen.py akun.py riwayat.py notifikasi.py push.py
   kirim_pengingat.py       dijalankan cron sekali sehari
+  buat_kunci_vapid.py      membuat kunci VAPID untuk .env
   seed.py                  akun admin pertama + data contoh fiktif
   KONTRAK-API.md           salinan bagian 4 setelah disepakati
   requirements.txt
@@ -245,14 +248,16 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 | GET | `/riwayat?kontrakId=&sebelum=&batas=20` | login | → `{data: CatatanRiwayat[], berikutnya: string \| null}` |
 | GET | `/notifikasi/dibaca` | login | → `string[]` |
 | POST | `/notifikasi/dibaca` | login | `{ids: string[]}` → 204 |
-| GET | `/push/kunci-publik` | login | → `{kunci}` |
-| POST | `/push/langganan` | login | langganan browser → 204 |
+| GET | `/push/kunci-publik` | login | → `{kunci: string \| null}` (null = VAPID belum diatur) |
+| POST | `/push/langganan` | login | `PushSubscription.toJSON()` (`{endpoint, keys: {p256dh, auth}}`, https) → 204 |
 | DELETE | `/push/langganan` | login | `{endpoint}` → 204 |
 
 - Riwayat dibagi per halaman dengan kursor (`sebelum` = id terakhir yang sudah tampil), karena jumlahnya terus bertambah.
 - Pengguna biasa hanya menerima riwayat kontrak. Riwayat akun (`aksi = akun`) hanya untuk admin (CLAUDE.md).
 - Isi notifikasi lonceng tetap disusun frontend dari daftar kontrak (`susunNotifikasi`). Backend hanya menyimpan
-  mana yang sudah dibaca, per akun, supaya tetap sama di HP dan laptop.
+  mana yang sudah dibaca, per akun, supaya tetap sama di HP dan laptop. Maksimal 500 id per kiriman, id 1–100 karakter.
+- Langganan push: satu baris per browser (endpoint unik). Browser yang sama dipakai akun lain dipindah ke akun yang
+  sedang masuk. `DELETE` hanya menghapus milik akun sendiri. Sudah dibuat (fase 6): `routers/notifikasi.py`, `routers/push.py`.
 - Unduh Excel tetap dibuat di frontend (`src/lib/excel.ts`) dari data `GET /kontrak`, jadi tidak perlu endpoint.
 
 ## 5. Perubahan bersamaan, ulangan permintaan, dan versi
@@ -296,6 +301,14 @@ di log untuk dibersihkan, tanpa membatalkan penghapusan.
   - Kalau `INSERT` bentrok dengan unik, berarti sudah dikirim, jadi dilewati.
   - Dengan cara ini, cron yang jalan dua kali atau diulang setelah server mati tidak mengirim dobel.
 - Pengiriman yang gagal (SMTP mati) menghapus barisnya lagi, sehingga dicoba ulang besok.
+- Keputusan saat dibuat (fase 6, 1 Des 2026):
+  - Hanya tahap **terbaru** per kontrak yang dikirim (sama dengan lonceng). Jalan pertama atau server yang mati
+    beberapa minggu tidak menumpuk pengingat 3, 2, dan 1 bulan sekaligus.
+  - Satu email per akun per hari, isinya seluruh isi lonceng hari ini (sama dengan "Lihat contoh email").
+  - Satu push per kontrak; lebih dari 3 sekaligus diringkas menjadi satu push "N kontrak perlu diurus".
+  - Akun tanpa langganan push tidak diklaim kanal push, jadi browser yang baru diizinkan tetap menerima tahap itu.
+  - Langganan yang dijawab 404/410 oleh layanan push dihapus.
+- Bawaan `EMAIL=log`: email hanya ditulis ke log sampai akun SMTP ada. Port 465 memakai SSL, port lain STARTTLS.
 - [TERBUKA] Layanan email belum dipilih: SMTP kantor, atau layanan seperti Brevo/Resend. Cukup ganti isi `.env`.
 
 ## 7. Pengaturan (.env)
@@ -310,8 +323,9 @@ PENYIMPANAN=disk          # atau r2; r2 wajib mengisi keempat kunci di bawah
 R2_ACCOUNT_ID=...  R2_ACCESS_KEY=...  R2_SECRET_KEY=...  R2_BUCKET=...
 TAUTAN_MENIT=10           # lama tautan pratinjau/unduh berlaku (disk dan R2)
 MAKS_UKURAN_BERKAS_MB=25
+EMAIL=log                 # atau smtp; smtp wajib SMTP_HOST dan SMTP_PENGIRIM
 SMTP_HOST=...  SMTP_PORT=587  SMTP_USER=...  SMTP_SANDI=...  SMTP_PENGIRIM=...
-VAPID_PUBLIK=...  VAPID_PRIVAT=...  VAPID_KONTAK=mailto:...
+VAPID_PUBLIK=...  VAPID_PRIVAT=...  VAPID_KONTAK=mailto:...   # isi ketiganya atau kosongkan; python buat_kunci_vapid.py
 ASAL_FRONTEND=https://...   # CORS
 ```
 
@@ -334,7 +348,9 @@ ASAL_FRONTEND=https://...   # CORS
    jalankan skrip pindah (belum ada akun R2; bawaan tetap disk).
 5. Akun (admin) dan Profil. **Sudah (26 Nov 2026, rencana fase 5)**: backend `/api/akun`, dan menu Admin serta email
    pengingat di Profil memakai API ini. Akun contoh `src/data/akunContoh.ts` dihapus.
-6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email.
+6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email. **Sudah (1 Des 2026, rencana fase 6)**: migrasi 0003,
+   API notifikasi dan push, skrip harian, dan website (status dibaca lewat API, izinkan notifikasi di Profil).
+   Sisa: akun SMTP dari tim IT, kunci VAPID di `.env` server, dan cron di server.
 7. `KONTRAK-API.md` final dan uji ujung ke ujung.
 
 Setiap langkah bisa dipakai sendiri. Selama langkah 3 belum selesai, data contoh di frontend tetap jalan.
