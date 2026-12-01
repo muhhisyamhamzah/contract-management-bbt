@@ -55,6 +55,12 @@ class Pengaturan(BaseSettings):
             )
         return nilai
 
+    @field_validator("r2_account_id", "r2_access_key", "r2_secret_key", "r2_bucket")
+    @classmethod
+    def _rapikan_kunci_r2(cls, nilai: str) -> str:
+        # Salin-tempel dari dashboard Cloudflare sering membawa spasi; R2 menolak kunci dengan spasi.
+        return nilai.strip()
+
     @model_validator(mode="after")
     def _kunci_r2_lengkap(self) -> "Pengaturan":
         # Mode R2 tanpa kunci lengkap akan gagal saat unggah pertama; lebih jelas kalau server menolak menyala.
@@ -62,7 +68,7 @@ class Pengaturan(BaseSettings):
             kosong = [
                 nama.upper()
                 for nama in ("r2_account_id", "r2_access_key", "r2_secret_key", "r2_bucket")
-                if not getattr(self, nama).strip()
+                if not getattr(self, nama)
             ]
             if kosong:
                 raise ValueError(

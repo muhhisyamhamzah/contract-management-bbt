@@ -3,7 +3,9 @@
 - Unggah tetap lewat backend (ukuran dan jenis dicek di satu tempat), lalu disimpan ke R2 dengan put_object.
 - Pratinjau dan unduh memakai tautan R2 bertanda tangan yang berlaku `tautan_menit`. Jenis isi dan
   Content-Disposition di tautan mengikuti berkas.aturan_tampil, sama dengan mode disk.
-- R2 tidak bisa dihubungi saat unggah → 503 PENYIMPANAN_GAGAL. Gagal hapus hanya dicatat di log.
+- R2 tidak bisa dihubungi saat unggah → 503 PENYIMPANAN_GAGAL, dan objeknya dicoba dihapus (waktu habis bisa
+  terjadi setelah objek tersimpan). Gagal hapus hanya dicatat di log.
+- Sebelum membuat tautan, keberadaan file dicek, supaya file yang hilang menjadi 404 aplikasi, bukan halaman XML R2.
 """
 import logging
 from typing import BinaryIO
@@ -12,7 +14,6 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.berkas import aturan_tampil, disposisi_header
 from app.config import Pengaturan
 from app.galat import GalatApi
 
@@ -56,6 +57,7 @@ class PenyimpananR2:
             self.klien.put_object(Bucket=self.bucket, Key=kunci, Body=isi, ContentType=tipe_isi)
         except (ClientError, BotoCoreError):
             log.exception("Berkas %s gagal disimpan ke R2.", kunci)
+            self.hapus(kunci)
             raise GalatApi(503, "PENYIMPANAN_GAGAL", "File belum bisa disimpan ke penyimpanan. Coba lagi sebentar lagi.")
 
     def hapus(self, kunci: str) -> None:
@@ -74,6 +76,19 @@ class PenyimpananR2:
         return True
 
     def tautan_langsung(self, kunci: str, nama: str, tipe_isi: str, unduh: bool, detik: int) -> str | None:
+        # Diimpor di sini: app.berkas memuat modul ini saat PENYIMPANAN=r2, jadi impor di atas akan melingkar.
+        from app.berkas import aturan_tampil, disposisi_header
+
+        try:
+            # Klien cepat: pengecekan ini tidak boleh menahan jawaban melewati batas tunggu website.
+            self.klien_hapus.head_object(Bucket=self.bucket, Key=kunci)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                raise GalatApi(404, "TIDAK_DITEMUKAN", "File tidak ditemukan. Mungkin kontraknya sudah dihapus.")
+            # Misalnya 403: token tanpa izin baca daftar. Tautan tetap diberikan.
+            log.warning("Keberadaan berkas %s di R2 tidak bisa dicek: %s", kunci, e)
+        except BotoCoreError as e:
+            log.warning("Keberadaan berkas %s di R2 tidak bisa dicek: %s", kunci, e)
         tampilan = aturan_tampil(tipe_isi, unduh)
         return self.klien.generate_presigned_url(
             "get_object",

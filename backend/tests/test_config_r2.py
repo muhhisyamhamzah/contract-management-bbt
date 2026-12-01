@@ -38,3 +38,10 @@ def test_galat_pengaturan_tidak_mencetak_nilai_rahasia():
     # pydantic mencetak potongan awal dan akhir isian (input_value); rahasia tidak boleh ikut ke log server.
     assert "input_value" not in str(e.value) and "ngnya" not in str(e.value) and "rrrr" not in str(e.value)
     assert "R2_BUCKET" in str(e.value)
+
+
+def test_kunci_r2_dirapikan_dari_spasi_dan_baris_baru():
+    # Salin-tempel dari dashboard Cloudflare sering membawa spasi; kunci dengan spasi ditolak R2 saat unggah.
+    p = Pengaturan(_env_file=None, jwt_secret=RAHASIA, penyimpanan="r2",
+                   **{k: f"  {v} \n" for k, v in LENGKAP.items()})
+    assert (p.r2_account_id, p.r2_access_key, p.r2_secret_key, p.r2_bucket) == tuple(LENGKAP.values())
