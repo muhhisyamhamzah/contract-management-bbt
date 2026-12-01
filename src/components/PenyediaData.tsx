@@ -5,7 +5,8 @@
 // jadi memuat ulang halaman memulihkan sesi lewat GET /api/auth/saya; menutup tab berarti keluar.
 // Kontrak, dokumen, dan riwayat juga dari backend (fase 3B, 26 Nov 2026): daftar kontrak dimuat setelah masuk,
 // dan setiap perubahan mengganti kontrak itu dengan jawaban server (yang membawa revisi baru).
-// Daftar akun (Admin) juga dari backend (fase 5): hanya dimuat untuk admin. Notifikasi dibaca masih di memori sampai fase 6.
+// Daftar akun (Admin) juga dari backend (fase 5): hanya dimuat untuk admin. Notifikasi dibaca disimpan per akun di backend
+// (fase 6), supaya sama di HP dan laptop.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -38,6 +39,7 @@ import {
   type UbahanKontrak,
 } from '../lib/kontrakApi'
 import { buangAkun, gantiAkunDiDaftar, isianAkunApi, perluMuatUlangAkun } from '../lib/akunApi'
+import { bagiKiriman, idBaru } from '../lib/notifikasiApi'
 import { hasilMasukDariGalat } from '../lib/sesi'
 import type { Akun, CatatanNonaktif, Dokumen, JenisDokumen, Kontrak } from '../types/kontrak'
 
@@ -103,6 +105,7 @@ function PenyediaData({ children }: Props) {
         setPesanSesi(PESAN_SESI_BERAKHIR)
         kosongkanKontrak()
         setKeadaanAkun(null)
+        setNotifikasiDibaca(new Set())
       }),
     [],
   )
@@ -135,6 +138,21 @@ function PenyediaData({ children }: Props) {
       .catch((e: unknown) => {
         if (!batal && !sesiBerganti(e)) setGalatKontrak(pesanGalat(e))
       })
+    return () => {
+      batal = true
+    }
+  }, [penggunaId])
+
+  // Notifikasi yang sudah dibaca dimuat setelah masuk. Digabung (bukan diganti) dengan yang ditandai selagi menunggu.
+  // Gagal memuat tidak ditampilkan: lonceng tetap jalan, hanya status dibaca dari perangkat lain yang belum tampak.
+  useEffect(() => {
+    if (penggunaId === null) return
+    let batal = false
+    api<string[]>('/api/notifikasi/dibaca')
+      .then((ids) => {
+        if (!batal) setNotifikasiDibaca((lama) => new Set([...lama, ...ids]))
+      })
+      .catch(() => {})
     return () => {
       batal = true
     }
@@ -240,6 +258,7 @@ function PenyediaData({ children }: Props) {
     setPesanSesi('')
     kosongkanKontrak()
     setKeadaanAkun(null)
+    setNotifikasiDibaca(new Set())
   }, [])
 
   const tambahKontrak = useCallback(
@@ -385,9 +404,17 @@ function PenyediaData({ children }: Props) {
     simpanToken(hasil.token)
   }, [])
 
-  const tandaiDibaca = useCallback((ids: string[]) => {
-    setNotifikasiDibaca((lama) => new Set([...lama, ...ids]))
-  }, [])
+  // Tampilan diubah dulu, baru dikirim. Kalau kiriman gagal, tampilan TIDAK dikembalikan dan tidak ada pesan:
+  // status dibaca sifatnya ringan, dan saat halaman dimuat ulang, status dari server yang dipakai.
+  const tandaiDibaca = useCallback(
+    (ids: string[]) => {
+      const baru = idBaru(notifikasiDibaca, ids)
+      if (baru.length === 0) return
+      setNotifikasiDibaca((lama) => new Set([...lama, ...baru]))
+      for (const bagian of bagiKiriman(baru)) api('/api/notifikasi/dibaca', 'POST', { ids: bagian }).catch(() => {})
+    },
+    [notifikasiDibaca],
+  )
 
   const nilai = useMemo<NilaiData>(
     () => ({

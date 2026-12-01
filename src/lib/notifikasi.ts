@@ -1,5 +1,6 @@
 // Menyusun daftar notifikasi (panel lonceng) dari jadwal pengingat kontrak.
-// Belum ada backend: notifikasi dihitung dari data, bukan dikirim server.
+// Notifikasi dihitung dari data kontrak, bukan dikirim server. Backend hanya menyimpan mana yang sudah dibaca
+// (src/lib/notifikasiApi.ts), dan memakai aturan yang sama untuk email dan Web Push (backend/app/pengingat.py).
 
 import type { Kontrak, Notifikasi } from '../types/kontrak'
 import { formatTanggal } from './format'
