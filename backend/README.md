@@ -2,6 +2,8 @@
 
 FastAPI + SQLAlchemy + Alembic + PostgreSQL (Neon). Rancangan lengkap: `../docs/RANCANGAN-BACKEND.md`.
 
+Daftar alamat API, isi, jawaban, dan kode galat: [`KONTRAK-API.md`](KONTRAK-API.md).
+
 ## Menjalankan pertama kali
 
 ```bash

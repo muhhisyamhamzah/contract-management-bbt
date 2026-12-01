@@ -38,7 +38,7 @@ backend/
   kirim_pengingat.py       dijalankan cron sekali sehari
   buat_kunci_vapid.py      membuat kunci VAPID untuk .env
   seed.py                  akun admin pertama + data contoh fiktif
-  KONTRAK-API.md           salinan bagian 4 setelah disepakati
+  KONTRAK-API.md           acuan API untuk tim IT (alamat, isi, jawaban, kode galat)
   requirements.txt
 ```
 
@@ -353,7 +353,9 @@ ASAL_FRONTEND=https://...   # CORS
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email. **Sudah (1 Des 2026, rencana fase 6)**: migrasi 0003,
    API notifikasi dan push, skrip harian, dan website (status dibaca lewat API, izinkan notifikasi di Profil).
    Sisa: akun SMTP dari tim IT, kunci VAPID di `.env` server, dan cron di server.
-7. `KONTRAK-API.md` final dan uji ujung ke ujung.
+7. `KONTRAK-API.md` final dan uji ujung ke ujung. **Sudah (1 Des 2026)**: `backend/KONTRAK-API.md` (31 alamat, dicocokkan
+   dengan OpenAPI), uji browser alur utama dengan data "Contoh E2E" (tambah, unggah, ubah, adendum, selesai, buka kembali,
+   hapus, kelola akun, notifikasi, Web Push) tanpa galat. Sisa: pindah ke server kantor (database, deploy) mengikuti Sismon.
 
 Setiap langkah bisa dipakai sendiri. Selama langkah 3 belum selesai, data contoh di frontend tetap jalan.
 
