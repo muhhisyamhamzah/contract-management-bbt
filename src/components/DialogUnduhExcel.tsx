@@ -7,13 +7,13 @@
 
 import { useId, useState } from 'react'
 import DialogKonfirmasi from './DialogKonfirmasi'
+import PilihanRadio from './PilihanRadio'
 import { useData } from '../lib/data'
 import { urutkanPalingCepatHabis } from '../lib/daftarKontrak'
 import { unduhBlob } from '../lib/excel'
 import { formatTanggalSingkat } from '../lib/format'
 import { buatRekapExcel, namaFileRekap, versiTerpilih, type PilihanUnduh, type PilihanVersi } from '../lib/rekapExcel'
 import { hitungStatus, TAMPILAN_STATUS } from '../lib/status'
-import { KELAS_ISIAN } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
 import { daftarVersi } from '../lib/versiKontrak'
 import type { Kontrak } from '../types/kontrak'
@@ -210,19 +210,16 @@ function IsiDialog({ kontrakIni, versiAwal, onTutup }: Omit<Props, 'terbuka'>) {
       )}
 
       {cakupan === 'semua' && (
-        <div className="mt-4 flex min-w-0 flex-col gap-1">
-          <label htmlFor={`${id}-versi-semua`} className="text-[13px] font-semibold text-judul">
-            Versi data tiap kontrak
-          </label>
-          <select
-            id={`${id}-versi-semua`}
-            value={versiSemua}
-            onChange={(e) => setVersiSemua(e.target.value as 'terbaru' | 'semua')}
-            className={`${KELAS_ISIAN} h-11`}
-          >
-            <option value="terbaru">Data terbaru saja (satu baris per kontrak)</option>
-            <option value="semua">Semua versi (satu baris per PKS dan adendum)</option>
-          </select>
+        <div className="mt-4">
+          <PilihanRadio
+            judul="Versi data tiap kontrak"
+            pilihan={[
+              { nilai: 'terbaru', label: 'Data terbaru saja', keterangan: 'Satu baris per kontrak.' },
+              { nilai: 'semua', label: 'Semua versi', keterangan: 'Satu baris per PKS dan adendum.' },
+            ]}
+            nilai={versiSemua}
+            onUbah={setVersiSemua}
+          />
         </div>
       )}
 

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { pesanGalat, sesiBerganti } from '../lib/api'
 import { formatTanggalSingkat, formatUkuranFile } from '../lib/format'
-import { bisaDipratinjau } from '../lib/pratinjau'
+import { alamatPratinjau, bisaDipratinjau } from '../lib/pratinjau'
 import { KELAS_TOMBOL_KEDUA } from '../lib/tataLetak'
 import { useToast } from '../lib/toast'
 import type { Dokumen } from '../types/kontrak'
@@ -122,7 +122,7 @@ function PratinjauDokumen({ dokumen, ambilTautan }: Props) {
       ) : milikIni?.url ? (
         <iframe
           title={`Pratinjau ${dokumen.nama}`}
-          src={milikIni.url}
+          src={alamatPratinjau(milikIni.url, dokumen.tipeIsi)}
           className="h-[70vh] min-h-[420px] w-full rounded-2xl border border-garis bg-latar"
         />
       ) : milikIni?.galat ? (

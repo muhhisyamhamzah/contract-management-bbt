@@ -2,7 +2,7 @@
 // "Tampilkan [10] per halaman" di kiri, "Halaman 1 dari 3" dengan tombol sebelumnya/berikutnya di kanan.
 
 import { PILIHAN_PER_HALAMAN } from '../lib/daftarKontrak'
-import { KELAS_ISIAN } from '../lib/tataLetak'
+import KotakPilihan from './KotakPilihan'
 import Ikon from './Ikon'
 
 type Props = {
@@ -23,19 +23,14 @@ function PenomoranHalaman({ halaman, jumlahHalaman, perHalaman, onUbahHalaman, o
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-garis px-5 py-3 text-[13px] text-teks-lembut md:px-6">
       <label className="flex items-center gap-2 whitespace-nowrap">
         Tampilkan
-        <select
-          value={perHalaman}
-          onChange={(e) => onUbahPerHalaman(Number(e.target.value))}
-          // KELAS_ISIAN memakai w-full untuk form; di sini lebar mengikuti isi. Dulu w-full dan w-auto dipasang bersamaan,
-          // w-full menang, sehingga "per halaman" terpotong dua baris (impeccable polish, 25 Nov 2026).
-          className={`${KELAS_ISIAN.replace('w-full ', '')} h-11 w-auto cursor-pointer pr-2`}
-        >
+        {/* Lebar mengikuti isi, bukan selebar form, supaya "per halaman" tidak terpotong dua baris (25 Nov 2026). */}
+        <KotakPilihan lebarIsi value={perHalaman} onChange={(e) => onUbahPerHalaman(Number(e.target.value))} className="h-11">
           {PILIHAN_PER_HALAMAN.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
           ))}
-        </select>
+        </KotakPilihan>
         per halaman
       </label>
       <div className="flex items-center gap-2">

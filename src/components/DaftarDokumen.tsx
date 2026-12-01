@@ -1,4 +1,4 @@
-// Dokumen kontrak di Detail: daftar pilihan (dropdown) bernomor dari dokumen paling lama ke paling baru,
+// Dokumen kontrak di Detail: daftar pilihan (dropdown, PilihDokumen) bernomor dari dokumen paling lama ke paling baru,
 // misalnya 1. PKS awal, 2. Adendum 1, ... 6. Adendum 5 (Hisyam 18 Nov 2026), ditambah tombol unggah.
 // Memilih dokumen menampilkannya di pratinjau. PKS lama tidak pernah dihapus, jadi riwayatnya tetap ada.
 // Semua jenis file boleh diunggah. File dikirim ke server (fase 3B); jenisnya ditebak dari nama file lalu dipastikan
@@ -6,11 +6,12 @@
 
 import { useId, useRef, useState } from 'react'
 import { urutkanDokumen } from '../lib/daftarKontrak'
-import { formatTanggalSingkat } from '../lib/format'
-import { KELAS_ISIAN, KELAS_TAUTAN_AKSI } from '../lib/tataLetak'
+import { KELAS_TAUTAN_AKSI } from '../lib/tataLetak'
 import type { Dokumen, JenisDokumen } from '../types/kontrak'
 import DialogKonfirmasi from './DialogKonfirmasi'
 import Ikon from './Ikon'
+import PilihDokumen from './PilihDokumen'
+import PilihanRadio from './PilihanRadio'
 
 type Props = {
   daftar: Dokumen[]
@@ -65,26 +66,15 @@ function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Pr
   return (
     <div className="flex flex-col gap-3">
       {urut.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-pilih`} className="text-[13px] font-semibold text-judul">
-            Dokumen kontrak <span className="font-normal text-teks-lembut">({urut.length} file, urut dari yang paling lama)</span>
-          </label>
-          <select
-            id={`${id}-pilih`}
-            value={terpilihId}
-            onChange={(e) => onPilih(e.target.value)}
-            className={`${KELAS_ISIAN} h-12 font-semibold`}
-          >
-            {urut.map((dokumen, i) => {
-              const sudahAdaPks = urut.slice(0, i).some((d) => d.jenis === 'PKS utama')
-              return (
-                <option key={dokumen.id} value={dokumen.id}>
-                  {i + 1}. {dokumen.nama} ({sebutan(dokumen, sudahAdaPks)}, {formatTanggalSingkat(dokumen.tanggal)})
-                </option>
-              )
-            })}
-          </select>
-        </div>
+        <PilihDokumen
+          pilihan={urut.map((dokumen, i) => ({
+            dokumen,
+            nomor: i + 1,
+            sebutan: sebutan(dokumen, urut.slice(0, i).some((d) => d.jenis === 'PKS utama')),
+          }))}
+          terpilihId={terpilihId}
+          onPilih={onPilih}
+        />
       )}
 
       <div>
@@ -122,28 +112,18 @@ function DaftarDokumen({ daftar, onUnggah, mengunggah, onPilih, terpilihId }: Pr
         onKonfirmasi={() => void unggah()}
         onBatal={() => setMenunggu(null)}
       >
-        <label htmlFor={`${id}-jenis`} className="text-[13px] font-semibold text-judul">
-          Jenis dokumen
-        </label>
-        <select
-          id={`${id}-jenis`}
-          value={menunggu?.jenis ?? 'Lainnya'}
-          onChange={(e) => setMenunggu((lama) => (lama ? { ...lama, jenis: e.target.value as JenisDokumen } : lama))}
-          aria-describedby={berversi ? `${id}-jenis-petunjuk` : undefined}
-          className={`${KELAS_ISIAN} mt-1.5 h-12`}
-        >
-          {JENIS.map((j) => (
-            <option key={j} value={j}>
-              {j}
-            </option>
-          ))}
-        </select>
-        {berversi && (
-          <span id={`${id}-jenis-petunjuk`} className="mt-1.5 block text-[12px] text-teks-lembut">
-            PKS dan adendum menjadi versi data kontrak yang baru dan tidak bisa dihapus. Adendum yang memperpanjang kontrak
-            dicatat lewat tombol Catat adendum.
-          </span>
-        )}
+        <PilihanRadio
+          judul="Jenis dokumen"
+          duaKolom
+          pilihan={JENIS.map((j) => ({ nilai: j, label: j }))}
+          nilai={menunggu?.jenis ?? 'Lainnya'}
+          onUbah={(jenis) => setMenunggu((lama) => (lama ? { ...lama, jenis } : lama))}
+          petunjuk={
+            berversi
+              ? 'PKS dan adendum menjadi versi data kontrak yang baru dan tidak bisa dihapus. Adendum yang memperpanjang kontrak dicatat lewat tombol Catat adendum.'
+              : undefined
+          }
+        />
       </DialogKonfirmasi>
     </div>
   )

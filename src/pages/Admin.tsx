@@ -13,6 +13,7 @@ import DialogKonfirmasi from '../components/DialogKonfirmasi'
 import DialogEmailNotifikasi from '../components/DialogEmailNotifikasi'
 import DialogTambahAkun from '../components/DialogTambahAkun'
 import KepalaHalaman from '../components/KepalaHalaman'
+import PilihanRadio from '../components/PilihanRadio'
 import Ikon from '../components/Ikon'
 import KartuSandiSementara from '../components/KartuSandiSementara'
 import GagalMuat from '../components/GagalMuat'
@@ -323,33 +324,16 @@ function Admin() {
         onBatal={() => setTargetNonaktif(null)}
       >
         {/* Alasan wajib, supaya admin lain tahu kenapa akun ini keluar (filter Nonaktif dan riwayat). */}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="isian-alasan-nonaktif" className="text-[13px] font-semibold text-judul">
-            Alasan <span className="text-hapus-teks">*</span>
-          </label>
-          <select
-            id="isian-alasan-nonaktif"
-            aria-describedby={alasanNonaktif ? undefined : 'petunjuk-alasan-nonaktif'}
-            value={alasanNonaktif}
-            onChange={(e) => setAlasanNonaktif(e.target.value)}
-            className={`${KELAS_ISIAN} h-12`}
-          >
-            <option value="" disabled>
-              Pilih alasan
-            </option>
-            {daftarAlasan.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-          {/* Tombol Nonaktifkan mati sampai alasan dipilih; petunjuk ini menjelaskan kenapa (impeccable clarify). */}
-          {!alasanNonaktif && (
-            <span id="petunjuk-alasan-nonaktif" className="text-[12px] text-teks-lembut">
-              Pilih alasan untuk melanjutkan.
-            </span>
-          )}
-        </div>
+        <PilihanRadio
+          judul="Alasan"
+          wajib
+          idPertama="isian-alasan-nonaktif"
+          pilihan={daftarAlasan.map((a) => ({ nilai: a, label: a }))}
+          nilai={alasanNonaktif}
+          onUbah={setAlasanNonaktif}
+          // Tombol Nonaktifkan mati sampai alasan dipilih; petunjuk ini menjelaskan kenapa (impeccable clarify).
+          petunjuk={alasanNonaktif ? undefined : 'Pilih alasan untuk melanjutkan.'}
+        />
         <div className="mt-3 flex flex-col gap-1.5">
           <label htmlFor="isian-keterangan-nonaktif" className="text-[13px] font-semibold text-judul">
             Keterangan

@@ -11,6 +11,7 @@ import type { Peran } from '../types/kontrak'
 import DialogKonfirmasi from './DialogKonfirmasi'
 import { cekEmailNotifikasi } from '../lib/akun'
 import IsianForm from './IsianForm'
+import PilihanRadio from './PilihanRadio'
 
 type Props = {
   terbuka: boolean
@@ -159,7 +160,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
             />
           )}
         </IsianForm>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-4">
           <IsianForm id="akun-jabatan" label="Jabatan" wajib galat={galat.jabatan}>
             {(props) => (
               <input
@@ -172,19 +173,17 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
               />
             )}
           </IsianForm>
-          <IsianForm id="akun-peran" label="Peran" wajib>
-            {(props) => (
-              <select
-                {...props}
-                value={isi.peran}
-                onChange={(e) => ubah({ peran: e.target.value as Peran })}
-                className={`${KELAS_ISIAN} h-11`}
-              >
-                <option value="pengguna">Pengguna</option>
-                <option value="admin">Admin</option>
-              </select>
-            )}
-          </IsianForm>
+          <PilihanRadio
+            judul="Peran"
+            wajib
+            duaKolom
+            pilihan={[
+              { nilai: 'pengguna', label: 'Pengguna' },
+              { nilai: 'admin', label: 'Admin' },
+            ]}
+            nilai={isi.peran}
+            onUbah={(peran: Peran) => ubah({ peran })}
+          />
         </div>
       </div>
     </DialogKonfirmasi>
