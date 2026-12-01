@@ -45,7 +45,10 @@ os.environ["FOLDER_BERKAS"] = tempfile.mkdtemp(prefix="berkas-uji-")
 import pytest
 from fastapi.testclient import TestClient
 
-_TABEL = "akun, kontrak, riwayat, percobaan_masuk, dokumen, kunci_idempotensi"
+_TABEL = (
+    "akun, kontrak, riwayat, percobaan_masuk, dokumen, kunci_idempotensi, "
+    "notifikasi_dibaca, langganan_push, pengingat_terkirim"
+)
 SANDI_CONTOH = "sandi-contoh-1"
 
 

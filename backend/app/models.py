@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -30,6 +31,7 @@ PERPANJANGAN = ("belum", "proses", "diperpanjang", "tidak")
 AKSI_RIWAYAT = ("tambah", "ubah", "hapus", "selesai", "unggah", "akun")
 JENIS_DOKUMEN = ("PKS utama", "Adendum", "BAST", "Lainnya")
 KEADAAN_IDEMPOTENSI = ("berjalan", "selesai")
+KANAL_PENGINGAT = ("email", "push")
 # Batas nilai kontrak: 15 digit (Rp 999 triliun), masih aman sebagai angka di JavaScript.
 NILAI_MAKS = 999_999_999_999_999
 
@@ -177,3 +179,50 @@ class KunciIdempotensi(Base):
     status_jawaban: Mapped[int | None] = mapped_column(Integer)
     jawaban: Mapped[dict | None] = mapped_column(JSONB)
     dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
+
+
+class NotifikasiDibaca(Base):
+    """Notifikasi lonceng yang sudah dibaca, per akun. `kunci` = id notifikasi dari susunNotifikasi/susun_notifikasi."""
+
+    __tablename__ = "notifikasi_dibaca"
+
+    akun_id: Mapped[int] = mapped_column(ForeignKey("akun.id", ondelete="CASCADE"), primary_key=True)
+    kunci: Mapped[str] = mapped_column(String(100), primary_key=True)
+    waktu: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
+
+
+class LanggananPush(Base):
+    """Langganan Web Push satu browser. Endpoint unik: browser yang sama dipakai akun lain dipindah ke akun itu."""
+
+    __tablename__ = "langganan_push"
+    __table_args__ = (
+        UniqueConstraint("endpoint", name="uq_langganan_push_endpoint"),
+        Index("ix_langganan_push_akun_id", "akun_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    akun_id: Mapped[int] = mapped_column(ForeignKey("akun.id", ondelete="CASCADE"))
+    endpoint: Mapped[str] = mapped_column(Text)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
+
+
+class PengingatTerkirim(Base):
+    """Pengingat 3, 2, 1 bulan yang sudah dikirim (rancangan bagian 6). Unik inilah yang mencegah kiriman dobel:
+    baris diklaim dulu, baru dikirim; kalau gagal, baris dihapus lagi supaya dicoba besok."""
+
+    __tablename__ = "pengingat_terkirim"
+    __table_args__ = (
+        UniqueConstraint("kontrak_id", "tahap", "tanggal_berakhir", "kanal", "akun_id", name="uq_pengingat_terkirim"),
+        CheckConstraint("tahap IN (1, 2, 3)", name="ck_pengingat_terkirim_tahap"),
+        CheckConstraint(_pilihan("kanal", KANAL_PENGINGAT), name="ck_pengingat_terkirim_kanal"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kontrak_id: Mapped[int] = mapped_column(ForeignKey("kontrak.id", ondelete="CASCADE"))
+    tahap: Mapped[int] = mapped_column(SmallInteger)
+    tanggal_berakhir: Mapped[date] = mapped_column(Date)
+    kanal: Mapped[str] = mapped_column(String(10))
+    akun_id: Mapped[int] = mapped_column(ForeignKey("akun.id", ondelete="CASCADE"))
+    waktu: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)

@@ -13,3 +13,5 @@ tzdata==2026.4
 python-multipart==0.0.34
 # Cloudflare R2 lewat API S3 (fase 4). Diizinkan Hisyam 30 Nov 2026.
 boto3==1.44.15
+# Web Push (fase 6). Diizinkan Hisyam 1 Des 2026.
+pywebpush==2.5.0

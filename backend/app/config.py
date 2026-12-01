@@ -43,6 +43,19 @@ class Pengaturan(BaseSettings):
     # Lama tautan file (pratinjau dan unduh) berlaku, dalam menit.
     tautan_menit: int = 10
 
+    # Email pengingat: "log" (bawaan, hanya ditulis ke log server) atau "smtp" (dikirim lewat server SMTP).
+    # [TERBUKA] Layanan email belum dipilih tim IT; cukup isi kunci SMTP_* di bawah lalu pakai EMAIL=smtp.
+    email: Literal["log", "smtp"] = "log"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_sandi: str = ""
+    smtp_pengirim: str = ""
+    # Web Push: kosong ketiganya = push mati. Buat kuncinya dengan: python buat_kunci_vapid.py
+    vapid_publik: str = ""
+    vapid_privat: str = ""
+    vapid_kontak: str = ""
+
     @field_validator("jwt_secret")
     @classmethod
     def _rahasia_kuat(cls, nilai: str) -> str:
@@ -55,7 +68,10 @@ class Pengaturan(BaseSettings):
             )
         return nilai
 
-    @field_validator("r2_account_id", "r2_access_key", "r2_secret_key", "r2_bucket")
+    @field_validator(
+        "r2_account_id", "r2_access_key", "r2_secret_key", "r2_bucket",
+        "smtp_host", "smtp_user", "smtp_sandi", "smtp_pengirim", "vapid_publik", "vapid_privat", "vapid_kontak",
+    )
     @classmethod
     def _rapikan_kunci_r2(cls, nilai: str) -> str:
         # Salin-tempel dari dashboard Cloudflare sering membawa spasi; R2 menolak kunci dengan spasi.
@@ -76,6 +92,28 @@ class Pengaturan(BaseSettings):
                     "Isi semuanya, atau pakai PENYIMPANAN=disk."
                 )
         return self
+
+    @model_validator(mode="after")
+    def _kunci_email_dan_push_lengkap(self) -> "Pengaturan":
+        if self.email == "smtp":
+            kosong = [n.upper() for n in ("smtp_host", "smtp_pengirim") if not getattr(self, n)]
+            if kosong:
+                raise ValueError(
+                    f"EMAIL=smtp tetapi kunci ini kosong di backend/.env: {', '.join(kosong)}. "
+                    "Isi semuanya, atau pakai EMAIL=log."
+                )
+        vapid = ("vapid_publik", "vapid_privat", "vapid_kontak")
+        kosong = [n.upper() for n in vapid if not getattr(self, n)]
+        if 0 < len(kosong) < len(vapid):
+            raise ValueError(
+                "Kunci VAPID harus diisi ketiganya atau dikosongkan ketiganya. "
+                f"Yang kosong: {', '.join(kosong)}. Buat kuncinya dengan: python buat_kunci_vapid.py"
+            )
+        return self
+
+    @property
+    def push_aktif(self) -> bool:
+        return bool(self.vapid_publik and self.vapid_privat and self.vapid_kontak)
 
     @property
     def daftar_asal(self) -> list[str]:
