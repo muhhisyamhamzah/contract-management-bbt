@@ -56,7 +56,8 @@ export type NilaiData = {
   pesanSesi: string
 
   masuk: (email: string, sandi: string) => Promise<HasilMasuk>
-  keluar: () => void
+  /** Melepas notifikasi perangkat di browser ini (paling lama 3 detik), lalu menghapus sesi. */
+  keluar: () => Promise<void>
 
   // Semua perubahan kontrak lewat server dan melempar GalatApi kalau gagal. 409 DATA_SUDAH_BERUBAH dan 404 memuat
   // ulang daftar kontrak lebih dulu, supaya layar menampilkan data terbaru.

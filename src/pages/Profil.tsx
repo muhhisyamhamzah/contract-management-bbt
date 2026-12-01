@@ -1,7 +1,8 @@
 // Halaman Profil (permintaan Hisyam, 21 Nov 2026): isinya meniru Profil Sismon, dengan gaya Kavling.
 // - Data diri: nama dan jabatan bisa diubah sendiri. Email kantor dan peran hanya diubah admin.
 // - Keamanan akun: ganti kata sandi (kata sandi saat ini, kata sandi baru minimal 8 karakter, ulangi).
-// - Email pengingat: alamat penerima pengingat + contoh email pengingat (uji isi sebelum backend ada).
+// - Email pengingat: alamat penerima pengingat + contoh email pengingat (isinya sama dengan email dari backend).
+// - Notifikasi di perangkat ini: izinkan atau matikan Web Push untuk browser ini (fase 6).
 // - Keluar dari akun.
 // Dibuka dari menu "Profil" di navigasi atas atau avatar (23 Nov 2026: dropdown menu akun dihapus).
 
@@ -13,6 +14,7 @@ import DialogKonfirmasi from '../components/DialogKonfirmasi'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
+import KartuNotifikasiPerangkat from '../components/KartuNotifikasiPerangkat'
 import KepalaHalaman from '../components/KepalaHalaman'
 import TombolProses from '../components/TombolProses'
 import { alamatPengingat } from '../lib/akun'
@@ -39,6 +41,7 @@ function Profil() {
   const [aturEmail, setAturEmail] = useState(false)
   const [contohEmail, setContohEmail] = useState(false)
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false)
+  const [sedangKeluar, setSedangKeluar] = useState(false)
   const emailPribadi = Boolean(pengguna.emailNotifikasi)
 
   return (
@@ -102,6 +105,8 @@ function Profil() {
               </button>
             </KartuBagian>
 
+            <KartuNotifikasiPerangkat />
+
             <section aria-label="Keluar" className={`${KELAS_KOTAK} px-5 py-5 md:px-7`}>
               <button
                 type="button"
@@ -123,9 +128,13 @@ function Profil() {
         judul="Keluar dari akun?"
         pesan="Anda perlu masuk lagi dengan email kantor untuk membuka data kontrak."
         labelKonfirmasi="Keluar"
-        onKonfirmasi={() => {
+        memproses={sedangKeluar}
+        labelMemproses="Keluar…"
+        onKonfirmasi={async () => {
+          if (sedangKeluar) return
+          setSedangKeluar(true)
+          await keluar()
           setKonfirmasiKeluar(false)
-          keluar()
           navigate('/masuk', { replace: true })
           tampilkanToast('Anda sudah keluar.')
         }}

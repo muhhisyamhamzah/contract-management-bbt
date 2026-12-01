@@ -40,6 +40,7 @@ import {
 } from '../lib/kontrakApi'
 import { buangAkun, gantiAkunDiDaftar, isianAkunApi, perluMuatUlangAkun } from '../lib/akunApi'
 import { bagiKiriman, idBaru } from '../lib/notifikasiApi'
+import { matikanPush } from '../lib/push'
 import { hasilMasukDariGalat } from '../lib/sesi'
 import type { Akun, CatatanNonaktif, Dokumen, JenisDokumen, Kontrak } from '../types/kontrak'
 
@@ -252,7 +253,10 @@ function PenyediaData({ children }: Props) {
     }
   }, [])
 
-  const keluar = useCallback(() => {
+  // Keluar melepas Web Push di browser ini lebih dulu (selagi token masih ada), supaya pengingat akun ini tidak muncul
+  // di komputer bersama. Ditunggu paling lama 3 detik; gagal atau lambat tetap keluar.
+  const keluar = useCallback(async () => {
+    await Promise.race([matikanPush(), new Promise((selesai) => setTimeout(selesai, 3000))])
     hapusToken()
     setPengguna(null)
     setPesanSesi('')
