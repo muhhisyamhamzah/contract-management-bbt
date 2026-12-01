@@ -119,6 +119,9 @@ Tanda keputusan: [DIKONFIRMASI] dijawab atasan, [ASUMSI] keputusan sementara tim
   (24 Nov 2026) Gelombang setiap 9 detik DIHAPUS. Kotak muncul berurutan sekali saat dibuka, lalu diam; hanya kotak
   di bawah kursor yang bergerak sebentar (`useGerakKursor` di `src/components/Mozaik.tsx`, Web Animations, tanpa
   pengatur waktu dan tanpa library). Di HP (tanpa kursor) diam. Tetap mati saat mode kurangi gerak.
+  (1 Des 2026) Gelombang setiap 9 detik DIKEMBALIKAN (permintaan Hisyam): 5 baris teratas, gelombang pertama 4 detik
+  setelah dibuka, berhenti saat tab tidak dilihat, halaman Masuk 3 gelombang lalu diam. Bisa dimatikan lewat sakelar
+  "Animasi latar" di Profil (WCAG 2.2.2, `src/lib/animasiLatar.ts`). Gerak saat kursor lewat tetap ada.
   Warna kotak di belakang teks dibatasi per warna (`PUTIH_MINIMAL` di `src/components/Mozaik.tsx`) supaya teks
   tetap minimal 4,5:1. Di desktop mozaik turun 20px, jadi judul halaman mulai di `md:pt-21` (Beranda juga, sejak 23 Nov 2026)
   dan tidak pernah berada di atas baris kotak pekat.

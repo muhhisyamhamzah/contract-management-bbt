@@ -3,6 +3,7 @@
 // - Keamanan akun: ganti kata sandi (kata sandi saat ini, kata sandi baru minimal 8 karakter, ulangi).
 // - Email pengingat: alamat penerima pengingat + contoh email pengingat (isinya sama dengan email dari backend).
 // - Notifikasi di perangkat ini: izinkan atau matikan Web Push untuk browser ini (fase 6).
+// - Tampilan: sakelar animasi latar (gelombang mozaik), 1 Des 2026.
 // - Keluar dari akun.
 // Dibuka dari menu "Profil" di navigasi atas atau avatar (23 Nov 2026: dropdown menu akun dihapus).
 
@@ -14,6 +15,7 @@ import DialogKonfirmasi from '../components/DialogKonfirmasi'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
 import KartuBagian from '../components/KartuBagian'
+import KartuAnimasiLatar from '../components/KartuAnimasiLatar'
 import KartuNotifikasiPerangkat from '../components/KartuNotifikasiPerangkat'
 import KepalaHalaman from '../components/KepalaHalaman'
 import TombolProses from '../components/TombolProses'
@@ -106,6 +108,8 @@ function Profil() {
             </KartuBagian>
 
             <KartuNotifikasiPerangkat />
+
+            <KartuAnimasiLatar />
 
             <section aria-label="Keluar" className={`${KELAS_KOTAK} px-5 py-5 md:px-7`}>
               <button

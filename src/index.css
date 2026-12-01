@@ -61,8 +61,8 @@
   --color-logo-tanah: #E07B2C;
 
   /* Mozaik: kotak muncul berurutan sekali saat halaman dibuka (meletup, tanpa memantul). Hanya transform dan opacity.
-     Gerak saat dilewati kursor (24 Nov 2026, menggantikan gelombang setiap 9 detik) ada di Mozaik.tsx
-     (Web Animations, hanya kotak di bawah kursor), jadi tidak perlu keyframes di sini. */
+     Gelombang setiap 9 detik (dikembalikan 1 Des 2026) dan gerak saat dilewati kursor (24 Nov 2026) ada di
+     Mozaik.tsx (Web Animations), jadi tidak perlu keyframes di sini. */
   --animate-meletup: meletup 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 
   @keyframes meletup {
