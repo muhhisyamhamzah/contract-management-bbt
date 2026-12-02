@@ -14,6 +14,7 @@ import type { KetentuanKontrak } from '../types/kontrak'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BagianForm from '../components/BagianForm'
 import DialogKonfirmasi from '../components/DialogKonfirmasi'
+import DialogTinggalkanHalaman from '../components/DialogTinggalkanHalaman'
 import KepalaHalaman from '../components/KepalaHalaman'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
@@ -23,6 +24,7 @@ import PilihanPerpanjangan from '../components/PilihanPerpanjangan'
 import { GalatApi, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import { adaUbahan, buatKunci, isianBaru, ubahanKontrak } from '../lib/kontrakApi'
+import { useJagaPerubahan } from '../lib/jagaPerubahan'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat } from '../lib/format'
 import {
@@ -83,6 +85,9 @@ function FormKontrak() {
   const [kolomBentrok, setKolomBentrok] = useState<KolomGabung[]>([])
   // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
   const kunciRef = useRef<string | null>(null)
+  // Sudah ada isian yang diketik: pindah halaman sebelum simpan ditanya dulu.
+  const [diubah, setDiubah] = useState(false)
+  const { penahan, izinkanPindah } = useJagaPerubahan(diubah)
 
   if (modeUbah && !lama) {
     return (
@@ -112,6 +117,7 @@ function FormKontrak() {
 
   function ubah<K extends keyof DataFormKontrak>(kolom: K, nilai: DataFormKontrak[K]) {
     setData((sebelum) => ({ ...sebelum, [kolom]: nilai }))
+    setDiubah(true)
     kunciRef.current = null
     if (kolom in galatServer)
       setGalatServer((lama) => {
@@ -195,6 +201,7 @@ function FormKontrak() {
     kunciRef.current = null
     setKonfirmasi(false)
     tampilkanToast(modeUbah ? 'Perubahan kontrak tersimpan.' : 'Kontrak tersimpan.')
+    izinkanPindah()
     navigate(`/kontrak/${idKontrak}`, { replace: true })
   }
 
@@ -503,6 +510,7 @@ function FormKontrak() {
       />
 
       <main id="konten" className={`${KELAS_WADAH} pb-4`}>{isiForm}</main>
+      <DialogTinggalkanHalaman penahan={penahan} />
     </>
   )
 }

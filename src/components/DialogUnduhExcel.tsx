@@ -26,12 +26,16 @@ type Props = {
   kontrakIni?: Kontrak
   /** Versi awal untuk kontrak ini: id PKS/adendum, misalnya Adendum 2 kalau dokumen itu sedang dibuka di Detail. */
   versiAwal?: string
+  /** Kontrak yang sudah dicentang di tabel halaman Kontrak (2 Des 2026): dialog langsung di "Pilih kontrak dan dokumen". */
+  kontrakTerpilih?: string[]
   onTutup: () => void
 }
 
-function DialogUnduhExcel({ terbuka, kontrakIni, versiAwal, onTutup }: Props) {
+function DialogUnduhExcel({ terbuka, kontrakIni, versiAwal, kontrakTerpilih, onTutup }: Props) {
   // Isi dialog dipasang ulang setiap dibuka, supaya pilihan kembali ke bawaan.
-  return terbuka ? <IsiDialog kontrakIni={kontrakIni} versiAwal={versiAwal} onTutup={onTutup} /> : null
+  return terbuka ? (
+    <IsiDialog kontrakIni={kontrakIni} versiAwal={versiAwal} kontrakTerpilih={kontrakTerpilih} onTutup={onTutup} />
+  ) : null
 }
 
 /** Id dokumen versi terbaru, pilihan bawaan setiap kontrak. */
@@ -113,12 +117,12 @@ function PilihVersi({ kontrak, nilai, onUbah }: { kontrak: Kontrak; nilai: strin
   )
 }
 
-function IsiDialog({ kontrakIni, versiAwal, onTutup }: Omit<Props, 'terbuka'>) {
+function IsiDialog({ kontrakIni, versiAwal, kontrakTerpilih, onTutup }: Omit<Props, 'terbuka'>) {
   const { kontrak } = useData()
   const tampilkanToast = useToast()
   const id = useId()
-  const [cakupan, setCakupan] = useState<Cakupan>(kontrakIni ? 'ini' : 'semua')
-  const [terpilih, setTerpilih] = useState<Set<string>>(() => new Set(kontrakIni ? [kontrakIni.id] : []))
+  const [cakupan, setCakupan] = useState<Cakupan>(kontrakIni ? 'ini' : kontrakTerpilih?.length ? 'pilih' : 'semua')
+  const [terpilih, setTerpilih] = useState<Set<string>>(() => new Set(kontrakIni ? [kontrakIni.id] : (kontrakTerpilih ?? [])))
   /** Dokumen terpilih per kontrak (id kontrak -> id PKS/adendum). Yang belum diatur berarti dokumen terbaru. */
   const [versi, setVersi] = useState<Record<string, string[]>>(() =>
     kontrakIni && versiAwal ? { [kontrakIni.id]: [versiAwal] } : {},

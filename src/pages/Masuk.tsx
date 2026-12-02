@@ -94,25 +94,29 @@ function Masuk() {
     <div className="relative flex min-h-dvh flex-col bg-latar">
       <Mozaik pendek />
 
-      <main className="relative z-10 mx-auto flex w-full max-w-[460px] flex-1 flex-col px-5 pt-[120px] pb-10 md:pt-[170px]">
+      {/* Dibuat ringkas supaya seluruh halaman muat di layar laptop (1366×768) tanpa scroll (2 Des 2026).
+          Jarak atas di desktop mengikuti tinggi dua baris pekat mozaik (lebar kotak ikut lebar layar), jadi teks
+          tidak berada di atas kotak pekat tetapi juga tidak membuang ruang. */}
+      <main className="relative z-10 mx-auto flex w-full max-w-[440px] flex-1 flex-col px-5 pt-[112px] pb-6 md:pt-[min(calc((100vw-126px)/10+16px),170px)]">
         {/* Logo dan judul: logo duduk langsung di latar terang, warnanya tidak diubah */}
         <div className="flex flex-col items-center text-center">
-          <img src="/logo-bbt.png" alt="Badan Bank Tanah" width={1160} height={464} fetchPriority="high" className="block h-12 w-auto md:h-14" />
-          <h1 className="m-0 mt-6 text-[32px] leading-[1.05] font-extrabold tracking-[-0.035em] text-judul md:text-[40px]">
+          <img src="/logo-bbt.png" alt="Badan Bank Tanah" width={1160} height={464} fetchPriority="high" className="block h-11 w-auto md:h-12" />
+          <h1 className="m-0 mt-4 text-[30px] leading-[1.05] font-extrabold tracking-[-0.035em] text-judul md:text-[36px]">
             Contract Management
           </h1>
-          <p className="m-0 mt-3 text-[15px] text-teks-lembut">
+          <p className="m-0 mt-2 text-[15px] text-teks-lembut">
             Badan Bank Tanah. Masuk dengan email kantor Anda.
           </p>
         </div>
 
         {/* Kartu masuk */}
-        <div className="mt-8 rounded-[20px] border border-garis bg-white p-6 text-teks md:rounded-3xl md:p-8">
-          <h2 className="m-0 text-[20px] text-judul">Masuk ke akun</h2>
+        <div className="mt-6 rounded-[20px] border border-garis bg-white p-6 text-teks md:rounded-3xl md:p-7">
+          {/* Judul kartu hanya untuk pembaca layar: kalimat di atas kartu sudah berkata "Masuk dengan email kantor". */}
+          <h2 className="sr-only">Masuk ke akun</h2>
 
           {!sesiDimuat ? (
             // Token tersimpan sedang diperiksa ke server (memuat ulang halaman).
-            <p role="status" className="m-0 mt-5 text-teks-lembut">
+            <p role="status" className="m-0 text-teks-lembut">
               Memeriksa sesi…
             </p>
           ) : (
@@ -121,13 +125,13 @@ function Masuk() {
                   Wilayah status selalu terpasang (kosong, tanpa tinggi) supaya isinya dibacakan saat muncul. */}
               <div role="status">
                 {pesanSesiTampil && !galatMasuk && (
-                  <div className="mt-5 flex gap-2.5 rounded-xl bg-lembut px-3.5 py-3 text-[13px] font-semibold text-aksi-tua">
+                  <div className="mb-4 flex gap-2.5 rounded-xl bg-lembut px-3.5 py-3 text-[13px] font-semibold text-aksi-tua">
                     <Ikon nama="peringatan" ukuran={18} className="flex-none" />
                     {pesanSesiTampil}
                   </div>
                 )}
               </div>
-              <form noValidate onSubmit={kirim} className="mt-5 flex flex-col gap-4">
+              <form noValidate onSubmit={kirim} className="flex flex-col gap-3.5">
                 {galatMasuk && (
                   <div role="alert" className="flex gap-2.5 rounded-xl bg-hapus-latar px-3.5 py-3 text-[13px] font-semibold text-hapus-teks">
                     <Ikon nama="peringatan" ukuran={18} className="flex-none" />
@@ -180,11 +184,11 @@ function Masuk() {
                   )}
                 </IsianForm>
 
-                <TombolProses type="submit" sibuk={memproses} labelSibuk="Memproses…" className={`${KELAS_TOMBOL_UTAMA} mt-2 w-full`}>
+                <TombolProses type="submit" sibuk={memproses} labelSibuk="Memproses…" className={`${KELAS_TOMBOL_UTAMA} mt-1 w-full`}>
                   Masuk
                 </TombolProses>
 
-                <div className="flex flex-col items-center gap-2">
+                <div className="-my-1.5 flex flex-col items-center gap-2">
                   <button
                     type="button"
                     aria-expanded={bantuanSandi}

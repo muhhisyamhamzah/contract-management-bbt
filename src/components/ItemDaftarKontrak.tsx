@@ -1,4 +1,4 @@
-// Satu kontrak di halaman Kontrak untuk layar di bawah 1280px (HP, tablet, laptop kecil), pengganti baris tabel.
+// Satu kontrak di halaman Kontrak untuk layar di bawah 1024px (HP dan tablet; sejak 2 Des 2026, dulu 1280px), pengganti baris tabel.
 // Susunan mengikuti tampilan HP halaman daftar kontrak acuan (24 Nov 2026):
 //   nama + penyedia            [status]
 //   Berakhir <tanggal>          <nilai>

@@ -14,6 +14,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BagianForm from '../components/BagianForm'
 import DialogKonfirmasi from '../components/DialogKonfirmasi'
+import DialogTinggalkanHalaman from '../components/DialogTinggalkanHalaman'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
 import KeadaanKosong from '../components/KeadaanKosong'
@@ -23,6 +24,7 @@ import UnggahFile from '../components/UnggahFile'
 import { GalatApi, pesanGalatUnggah, sesiBerganti } from '../lib/api'
 import { useData } from '../lib/data'
 import { buatKunci } from '../lib/kontrakApi'
+import { useJagaPerubahan } from '../lib/jagaPerubahan'
 import { useJudulHalaman } from '../lib/judulHalaman'
 import { formatPeriode, formatRupiah, formatTanggal, formatTanggalSingkat, geserTanggal, hariIniTeks } from '../lib/format'
 import { denganTitikRibuan, hanyaAngka, type FileDipilih } from '../lib/formKontrak'
@@ -69,6 +71,9 @@ function CatatAdendum() {
   const [dasar, setDasar] = useState(kontrak)
   // Idempotency-Key: satu per pengiriman form, dipakai lagi kalau simpan diulang, dibuang saat isian berubah.
   const kunciRef = useRef<string | null>(null)
+  // Sudah ada isian yang diubah: pindah halaman sebelum simpan ditanya dulu.
+  const [diubah, setDiubah] = useState(false)
+  const { penahan, izinkanPindah } = useJagaPerubahan(diubah)
 
   if (!kontrak) {
     return (
@@ -117,6 +122,7 @@ function CatatAdendum() {
 
   function ubah<K extends KolomAdendum>(kolom: K, nilai: IsianAdendum[K]) {
     setIsian((lama) => ({ ...lama, [kolom]: nilai }))
+    setDiubah(true)
     kunciRef.current = null
     if (kolom in galatServer)
       setGalatServer((lama) => {
@@ -183,6 +189,7 @@ function CatatAdendum() {
     kunciRef.current = null
     setKonfirmasi(false)
     tampilkanToast('Adendum tersimpan.')
+    izinkanPindah()
     navigate(`/kontrak/${kontrak.id}`, { replace: true })
   }
 
@@ -385,6 +392,7 @@ function CatatAdendum() {
         {tabelPerbandingan}
         {isian.file && <p className="m-0 mt-3 text-[13px] text-teks-lembut">File: {isian.file.nama}</p>}
       </DialogKonfirmasi>
+      <DialogTinggalkanHalaman penahan={penahan} />
     </>
   )
 }

@@ -250,10 +250,17 @@ Alamat lama `/pengingat`, `/rekap`, `/ubah-data`, `/critical-point` diarahkan ke
    `?bulan=` dari Beranda), nilai ([ASUMSI] batas `BATAS_NILAI` < Rp 500 jt / sampai Rp 1 M / > Rp 1 M), riwayat
    adendum (pernah/belum), BAST (ada/belum). Langsung berlaku, disimpan di alamat. Filter aktif tampil sebagai chip
    yang bisa dihapus satu per satu. Filter penyedia tidak dibuat: cukup lewat kotak cari. Ada tampilan daftar kosong dan hasil pencarian kosong.
+   (2 Des 2026) Judul kolom Kontrak, Berakhir, dan Nilai di tabel bisa diklik untuk mengurutkan (sama dengan menu Urutkan, `aria-sort`).
+   (2 Des 2026) Tabel mulai 1024px (dulu 1280px); di 1024–1279px kolom Penyedia dan Sisa kontrak dilipat ke kolom lain.
+   Tombol `/` ke kotak cari. Kotak centang per baris + "pilih semua di halaman ini" untuk tindakan massal: Tandai selesai
+   (satu keterangan, dikirim per kontrak supaya riwayat tetap per kontrak; belum ada endpoint massal) dan Unduh Excel
+   (dialog langsung di "Pilih kontrak dan dokumen"). Kotak centang hanya di tabel, tidak di daftar HP.
 4. **Detail kontrak**: data kontrak (termasuk status dan jumlah adendum, jadwal pengingat), ketentuan kontrak,
    riwayat, dropdown dokumen bernomor + unggah + pratinjau. Tombol Ubah, Catat adendum, Tandai selesai
    (dengan keterangan), menu hapus dengan konfirmasi.
 5. **Tambah / ubah kontrak**: SATU halaman form, file PKS wajib, ringkasan sebagai konfirmasi sebelum simpan.
+   (2 Des 2026) Form ini dan Catat adendum bertanya "Tinggalkan halaman ini?" kalau ada isian yang belum disimpan
+   (`src/lib/jagaPerubahan.ts`, `useBlocker`; karena itu `main.tsx` memakai `createBrowserRouter`).
    Form ubah punya bagian Perpanjangan kontrak paling atas.
 6. **Catat adendum**: form perpanjangan (lihat "Data kontrak"), dengan tabel sebelum dan sesudah.
 7. **Admin** (hanya admin): akun pengguna dan riwayat perubahan. Kartu kata sandi sementara
