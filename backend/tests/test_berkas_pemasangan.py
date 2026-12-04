@@ -140,3 +140,11 @@ def test_nginx_index_tidak_disimpan_browser_dan_aset_hilang_404():
     assert 'add_header Cache-Control "no-cache"' in blok_index
     blok_aset = s[s.index("location /assets/") : s.index("}", s.index("location /assets/"))]
     assert "try_files $uri =404" in blok_aset
+
+
+def test_backup_tanpa_sudo_dan_tidak_terbaca_user_lain():
+    # Database dimiliki user PostgreSQL `bbt` (sama dengan user server, koneksi lokal tanpa kata sandi), jadi pg_dump
+    # tidak perlu sudo. File backup hanya bisa dibaca pemiliknya (umask 077; temuan tinjauan akhir).
+    s = baca("update-server.sh")
+    assert "sudo -u postgres" not in s
+    assert s.index("umask 077") < s.index("pg_dump -Fc contract_management_bbt")

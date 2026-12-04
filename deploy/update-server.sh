@@ -2,6 +2,8 @@
 # Dijalankan DI SERVER oleh deploy.sh (lewat SSH), setelah git pull di /srv/kontrak/app,
 # dan hanya kalau folder backend/ berubah (atau deploy.sh --paksa-backend). Meniru deploy/update-server.sh Sismon.
 set -e
+# File backup hanya bisa dibaca pemiliknya (server dipakai bersama).
+umask 077
 
 BACKEND=/srv/kontrak/app/backend
 BACKUP=/srv/kontrak/backup
@@ -11,7 +13,8 @@ mkdir -p "$BACKUP"
 
 echo "[server] 1/4 Backup database..."
 FILE="$BACKUP/sebelum-update-$(date +%Y%m%d-%H%M%S).dump"
-(cd /tmp && sudo -u postgres pg_dump -Fc contract_management_bbt) > "$FILE"
+# Tanpa sudo: database dimiliki user PostgreSQL `bbt` (sama dengan user server), koneksi lokal tanpa kata sandi.
+pg_dump -Fc contract_management_bbt > "$FILE"
 echo "         tersimpan: $FILE"
 ls -1t "$BACKUP"/sebelum-update-*.dump | tail -n +$((SIMPAN_BACKUP + 1)) | xargs -r rm --
 
