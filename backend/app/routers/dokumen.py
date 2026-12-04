@@ -9,6 +9,7 @@ Semua jenis file boleh diunggah, tapi hanya PDF dan gambar biasa yang boleh tamp
 """
 import time
 from datetime import datetime
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
@@ -42,11 +43,10 @@ def tautan(id: int, request: Request, unduh: bool = False, db: Session = Depends
     url = berkas.penyimpanan.tautan_langsung(d.kunci_berkas, d.nama, d.tipe_isi, unduh, detik)
     if url is None:
         tanda = berkas.tanda_tangan(id, sampai, unduh)
-        url = str(
-            request.url_for("ambil_berkas", dokumen_id=id).include_query_params(
-                sampai=sampai, unduh=int(unduh), tanda=tanda
-            )
-        )
+        # Jalur relatif, bukan alamat lengkap (4 Des 2026): di server, Nginx meneruskan ke 127.0.0.1:8000, jadi
+        # request.url_for bisa menghasilkan alamat internal. Frontend menambahkan alamatnya (alamatTautan di api.ts).
+        jalur = request.app.url_path_for("ambil_berkas", dokumen_id=id)
+        url = f"{jalur}?{urlencode({'sampai': sampai, 'unduh': int(unduh), 'tanda': tanda})}"
     return TautanKeluar(url=url, berlaku_sampai=datetime.fromtimestamp(sampai, ZONA).isoformat())
 
 

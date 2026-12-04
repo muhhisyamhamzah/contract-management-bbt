@@ -255,6 +255,10 @@ Alamat lama `/pengingat`, `/rekap`, `/ubah-data`, `/critical-point` diarahkan ke
    Tombol `/` ke kotak cari. Kotak centang per baris + "pilih semua di halaman ini" untuk tindakan massal: Tandai selesai
    (satu keterangan, dikirim per kontrak supaya riwayat tetap per kontrak; belum ada endpoint massal) dan Unduh Excel
    (dialog langsung di "Pilih kontrak dan dokumen"). Kotak centang hanya di tabel, tidak di daftar HP.
+   (4 Des 2026, hasil impeccable audit) Bilah tindakan massal hanya tampil mulai 1024px (di daftar HP tidak ada kotak
+   centang; pilihan tetap diingat). Unduh Excel di toolbar membuka "Semua kontrak", yang di bilah massal membuka kontrak
+   yang dicentang. Dialog Tandai selesai massal membekukan daftarnya saat dibuka dan menampilkan "Memproses x dari n".
+   Tombol urut di judul kolom 44px. Laporan: `.impeccable/audit/`.
 4. **Detail kontrak**: data kontrak (termasuk status dan jumlah adendum, jadwal pengingat), ketentuan kontrak,
    riwayat, dropdown dokumen bernomor + unggah + pratinjau. Tombol Ubah, Catat adendum, Tandai selesai
    (dengan keterangan), menu hapus dengan konfirmasi.
@@ -319,14 +323,38 @@ src/
 5. Audit UI ulang (kontras, keyboard, label form) setelah versi website jalan.
    `docs/ui-audit.md` adalah audit versi HP. Temuan kontras dan form masih berlaku.
 
-## Masih ditanyakan ke atasan
+## Keputusan Hisyam (4 Des 2026)
 
-- Batas ukuran file.
+- Database kantor: cukup SATU akun admin dari seed (tanpa `--contoh`). Hisyam sendiri yang menambah pengguna
+  dan admin lain lewat menu Admin. Akun contoh dan sandi `contoh123` tidak boleh ada di database kantor.
+- Template Excel rekap: tidak menunggu template atasan. Dibuat mengikuti standar laporan kantor perusahaan besar
+  (menggantikan [ASUMSI] susunan kolom sementara di `src/lib/rekapExcel.ts`).
+- Nama resmi aplikasi ditanyakan ke tim IT (bukan atasan divisi).
+- Email pengingat menyusul: website dipasang dulu dengan `EMAIL=log` (pengingat lewat lonceng dan Web Push saja).
+  Email pengirim (SMTP) baru diminta ke tim IT setelah pengguna dan admin sudah memakai website, lalu diuji.
+- Pengingat harian dijalankan backend sendiri, tanpa cron (`backend/app/jadwal_pengingat.py`), supaya tidak perlu
+  meminta jadwal ke tim IT. Dikirim pukul 08.30 WIB (jam masuk kantor), Senin sampai Jumat; yang jatuh di akhir
+  pekan terkirim Senin. [ASUMSI] Libur nasional belum dikecualikan. Nyala hanya dengan `PENGINGAT_OTOMATIS=true`
+  di `.env` server (bawaan mati di laptop tim).
+- Alamat backend seperti Sismon: build untuk server memakai `.env.production` (`VITE_API_URL=` kosong), jadi frontend
+  memanggil `/api` di alamat yang sama dengan halamannya dan alamat website bisa diganti tim IT tanpa build ulang.
+  Tautan file PKS dikirim backend sebagai jalur (`/api/berkas/…`), frontend menambahkan alamatnya (`alamatTautan`).
+  Saat pemasangan, Nginx harus: meneruskan `/api` ke backend, menyajikan `dist/` untuk alamat lain (fallback ke
+  `index.html`), dan `client_max_body_size` minimal sama dengan `MAKS_UKURAN_BERKAS_MB`. Ganti domain: ubah
+  `ASAL_FRONTEND` di `backend/.env` lalu restart backend.
+
+## Masih ditanyakan
+
+Ke atasan (Pak Wahyu):
 - Nama status untuk "Belum diproses" (sementara "Menunggu keputusan").
 - Termin pembayaran perlu dicatat atau tidak.
-- Template Excel rekap kontrak yang sekarang dipakai.
-- Nama resmi aplikasi.
 - (Opsional) Konfirmasi bahwa hapus permanen tanpa arsip bisa diterima.
+
+Ke tim IT (Bang Reza; kalau diarahkan, lanjut ke Arifky yang memasang Sismon):
+- Nama resmi aplikasi dan alamat (domain).
+- Batas ukuran file.
+- Boleh memakai server Sismon (database terpisah) dan akses server. Alamat website diberikan tim IT.
+- (Menyusul, setelah website dipakai) Email kantor untuk pengirim pengingat.
 
 ## Panel VS Code atau terminal
 

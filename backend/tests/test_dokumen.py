@@ -171,7 +171,9 @@ def test_tautan_lalu_ambil_pdf_tampil_langsung(klien, token_wahyu, folder_berkas
     t = _tautan(klien, token_wahyu, k["dokumen"][0]["id"])
     assert t["berlakuSampai"].endswith("+07:00")
     u = urlparse(t["url"])
-    assert u.scheme in ("http", "https") and u.path == f"/api/berkas/{k['dokumen'][0]['id']}"
+    # Jalur relatif (4 Des 2026): di server, Nginx meneruskan ke 127.0.0.1:8000, jadi alamat lengkap dari backend
+    # bisa menunjuk alamat internal. Frontend menambahkan alamatnya sendiri (alamatTautan di src/lib/api.ts).
+    assert u.scheme == "" and u.netloc == "" and u.path == f"/api/berkas/{k['dokumen'][0]['id']}"
     assert set(parse_qs(u.query)) == {"sampai", "unduh", "tanda"}
     r = klien.get(t["url"])  # tanpa token
     assert r.status_code == 200 and r.content == b"%PDF-1.4 contoh"

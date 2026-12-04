@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  alamatTautan,
   ambilToken,
   api,
   BATAS_TUNGGU_UNGGAH_MS,
@@ -339,7 +340,7 @@ function PenyediaData({ children }: Props) {
 
   const tautanDokumen = useCallback(async (dokumenId: string, unduh: boolean) => {
     const t = await api<{ url: string; berlakuSampai: string }>(`/api/dokumen/${dokumenId}/tautan?unduh=${unduh}`)
-    return t.url
+    return alamatTautan(t.url)
   }, [])
 
   const tambahAkun = useCallback(

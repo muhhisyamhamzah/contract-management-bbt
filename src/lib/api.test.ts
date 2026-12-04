@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   API_URL,
+  alamatApi,
+  alamatTautan,
   BATAS_TUNGGU_UNGGAH_MS,
   GalatApi,
   PESAN_TANPA_SERVER,
@@ -286,5 +288,26 @@ describe('unggahan, Idempotency-Key, dan batas tunggu (fase 3B)', () => {
     const e = new GalatApi(413, { detail: 'Ukuran file melebihi 25 MB.', kode: 'BERKAS_TERLALU_BESAR' })
     expect(pesanGalatUnggah(e)).toBe('Ukuran file melebihi 25 MB.')
     expect(pesanGalatUnggah(new GalatApi(0, null))).toBe(PESAN_TANPA_SERVER)
+  })
+})
+
+// Alamat backend seperti Sismon (4 Des 2026): VITE_API_URL kosong di .env.production = backend di alamat yang sama
+// dengan halaman, jadi alamat website bisa diganti tim IT tanpa build ulang.
+describe('alamat backend', () => {
+  it('tidak diisi (pengembangan): localhost:8000', () => {
+    expect(alamatApi(undefined)).toBe('http://localhost:8000')
+  })
+
+  it('diisi kosong (server kantor): alamat yang sama dengan halaman', () => {
+    expect(alamatApi('')).toBe('')
+  })
+
+  it('diisi alamat: garis miring di akhir dibuang', () => {
+    expect(alamatApi('https://api.contoh.id/')).toBe('https://api.contoh.id')
+  })
+
+  it('tautan file berupa jalur mendapat alamat backend, tautan lengkap (R2) dibiarkan', () => {
+    expect(alamatTautan('/api/berkas/7?tanda=x')).toBe(`${API_URL}/api/berkas/7?tanda=x`)
+    expect(alamatTautan('https://r2.contoh/berkas?x=1')).toBe('https://r2.contoh/berkas?x=1')
   })
 })

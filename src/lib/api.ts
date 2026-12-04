@@ -10,8 +10,23 @@
 // Cara pakai:
 //   const akun = await api<Akun>('/api/auth/saya')
 
-/** Alamat backend. Bawaan untuk pengembangan; di server kantor diisi lewat VITE_API_URL saat build. */
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+/**
+ * Alamat backend, seperti Sismon (4 Des 2026):
+ * - VITE_API_URL tidak diisi (pengembangan, `npm run dev`): http://localhost:8000.
+ * - VITE_API_URL kosong (.env.production, build untuk server kantor): backend di alamat yang sama dengan halaman
+ *   (Nginx meneruskan /api ke backend). Alamat website bisa diganti tim IT tanpa build ulang.
+ * - VITE_API_URL berisi alamat: backend di alamat itu.
+ */
+export function alamatApi(nilai: string | undefined): string {
+  return (nilai ?? 'http://localhost:8000').replace(/\/+$/, '')
+}
+
+export const API_URL = alamatApi(import.meta.env.VITE_API_URL)
+
+/** Tautan file dari backend: jalur (/api/berkas/…, mode disk) diberi alamat backend; tautan lengkap (R2) dibiarkan. */
+export function alamatTautan(url: string): string {
+  return url.startsWith('/') ? `${API_URL}${url}` : url
+}
 
 export const KUNCI_TOKEN = 'cm-bbt-token'
 
