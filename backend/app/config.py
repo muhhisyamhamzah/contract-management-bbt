@@ -1,4 +1,5 @@
 """Pengaturan aplikasi, dibaca dari backend/.env (contohnya di .env.contoh)."""
+from datetime import time
 from functools import lru_cache
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -51,6 +52,11 @@ class Pengaturan(BaseSettings):
     smtp_user: str = ""
     smtp_sandi: str = ""
     smtp_pengirim: str = ""
+    # Pengingat harian dijalankan backend sendiri (app/jadwal_pengingat.py, 4 Des 2026), tanpa cron.
+    # Bawaan mati: nyalakan HANYA di .env server, bukan di laptop tim (database Neon dipakai bersama).
+    pengingat_otomatis: bool = False
+    # Jam kirim pengingat, WIB, format JJ:MM, hanya Senin sampai Jumat. Bawaan 08.30 = jam masuk kantor (Hisyam 4 Des 2026).
+    jam_pengingat: time = time(8, 30)
     # Web Push: kosong ketiganya = push mati. Buat kuncinya dengan: python buat_kunci_vapid.py
     vapid_publik: str = ""
     vapid_privat: str = ""

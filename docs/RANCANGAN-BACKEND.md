@@ -35,7 +35,7 @@ backend/
     kirim_email.py         email pengingat: EMAIL=log (bawaan) atau smtp (smtplib)
     kirim_push.py          satu Web Push ke satu langganan (pywebpush)
     routers/  auth.py kontrak.py dokumen.py akun.py riwayat.py notifikasi.py push.py
-  kirim_pengingat.py       dijalankan cron sekali sehari
+  kirim_pengingat.py       dijalankan backend sekali sehari (app/jadwal_pengingat.py), atau manual
   buat_kunci_vapid.py      membuat kunci VAPID untuk .env
   seed.py                  akun admin pertama + data contoh fiktif
   KONTRAK-API.md           acuan API untuk tim IT (alamat, isi, jawaban, kode galat)
@@ -290,7 +290,8 @@ di log untuk dibersihkan, tanpa membatalkan penghapusan.
 
 ## 6. Pengingat 3, 2, 1 bulan
 
-- `kirim_pengingat.py` dijalankan cron di server **sekali sehari pukul 07.00 WIB** [ASUMSI]. Tidak butuh pustaka
+- `kirim_pengingat.py` dijalankan **backend sendiri** pukul 08.30 WIB, Senin sampai Jumat (`app/jadwal_pengingat.py`,
+  `PENGINGAT_OTOMATIS=true` di `.env` server; Hisyam 4 Des 2026: tanpa cron, sama dengan Sismon). Tidak butuh pustaka
   penjadwal baru.
 - Untuk setiap kontrak yang belum `ditandai_selesai`: tanggal tahap = tanggal berakhir mundur 3, 2, 1 bulan kalender.
   Kalau tanggalnya tidak ada di bulan itu, dipakai hari terakhir bulannya. Aturannya sama dengan `src/lib/status.ts`,
@@ -352,7 +353,7 @@ ASAL_FRONTEND=https://...   # CORS
    pengingat di Profil memakai API ini. Akun contoh `src/data/akunContoh.ts` dihapus.
 6. Notifikasi dibaca, Web Push, `kirim_pengingat.py` + email. **Sudah (1 Des 2026, rencana fase 6)**: migrasi 0003,
    API notifikasi dan push, skrip harian, dan website (status dibaca lewat API, izinkan notifikasi di Profil).
-   Sisa: akun SMTP dari tim IT, kunci VAPID di `.env` server, dan cron di server.
+   Sisa: akun SMTP dari tim IT, kunci VAPID di `.env` server, dan `PENGINGAT_OTOMATIS=true` di `.env` server.
 7. `KONTRAK-API.md` final dan uji ujung ke ujung. **Sudah (1 Des 2026)**: `backend/KONTRAK-API.md` (31 alamat, dicocokkan
    dengan OpenAPI), uji browser alur utama dengan data "Contoh E2E" (tambah, unggah, ubah, adendum, selesai, buka kembali,
    hapus, kelola akun, notifikasi, Web Push) tanpa galat. Sisa: pindah ke server kantor (database, deploy) mengikuti Sismon.
@@ -366,7 +367,7 @@ Setiap langkah bisa dipakai sendiri. Selama langkah 3 belum selesai, data contoh
 | Batas ukuran file dokumen | atasan | `MAKS_UKURAN_BERKAS_MB` |
 | Termin pembayaran perlu dicatat? | atasan | tabel baru `termin` (tambahan, tidak mengubah yang lama) |
 | Layanan email pengingat | tim IT | isi `.env` SMTP |
-| Server untuk backend dan cron | tim IT | sama dengan Sismon atau terpisah |
+| Server untuk backend | tim IT | sama dengan Sismon atau terpisah |
 | Database produksi di akun siapa dan di negara mana | tim IT / hukum | Database **produksi** harus atas nama akun kantor, bukan akun pribadi pengembang. Neon terdekat ada di Singapura; perlu dicek apakah data kontrak instansi boleh disimpan di luar Indonesia. Selama pengembangan dipakai database terpisah berisi data **fiktif** saja. |
 | Pesan "akun tidak ditemukan" boleh dibedakan? | tim IT | keamanan halaman Masuk |
 | Lama kunci setelah gagal masuk, lama sesi | tim IT | `batas_masuk.py`, `JWT_MENIT` |

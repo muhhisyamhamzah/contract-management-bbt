@@ -1,6 +1,6 @@
 """Pengingat kontrak harian: email dan Web Push untuk tahap 3, 2, 1 bulan (docs/RANCANGAN-BACKEND.md bagian 6).
 
-Dijalankan cron sekali sehari pukul 07.00 WIB:
+Dijalankan backend sendiri pukul 08.30 WIB, Senin sampai Jumat (app/jadwal_pengingat.py). Mencoba manual:
     cd backend && .venv/bin/python kirim_pengingat.py
 
 Aturan:

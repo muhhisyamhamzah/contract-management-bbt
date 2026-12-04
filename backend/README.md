@@ -49,12 +49,18 @@ Pindah dari disk ke R2:
 ## Pengingat harian (email dan Web Push)
 
 `kirim_pengingat.py` mengirim pengingat 3, 2, 1 bulan ke semua akun aktif, tepat sekali per tahap (aturannya di
-`docs/RANCANGAN-BACKEND.md` bagian 6). Jalankan sekali sehari pukul 07.00 WIB lewat cron di server:
+`docs/RANCANGAN-BACKEND.md` bagian 6). Dijalankan **backend sendiri** pukul 08.30 WIB, Senin sampai Jumat, tanpa cron
+(`app/jadwal_pengingat.py`, 4 Des 2026; server kantor dipakai bersama Sismon yang juga tanpa cron):
 
 ```
-CRON_TZ=Asia/Jakarta
-0 7 * * * cd /jalur/ke/backend && .venv/bin/python kirim_pengingat.py >> pengingat.log 2>&1
+PENGINGAT_OTOMATIS=true   # isi HANYA di .env server; bawaannya mati supaya laptop tim tidak ikut mengirim
+JAM_PENGINGAT=08:30       # jam kirim, WIB, hanya hari kerja (bawaan 08:30 = jam masuk kantor)
 ```
+
+- Pengingat yang jatuh di Sabtu/Minggu terkirim Senin 08.30. Backend yang di-restart setelah jam itu di hari kerja
+  langsung menyusulkan pengingat hari itu; yang hidup dini hari atau di akhir pekan menunggu sampai jamnya.
+  [ASUMSI] Hari libur nasional belum dikecualikan. Tidak ada kiriman dobel karena tiap tahap diklaim sekali di `pengingat_terkirim`.
+- Hasilnya tercatat di log backend (`sudo journalctl -u <nama layanan>` di server), baris "Pengingat <tanggal>: …".
 
 - **Email.** Bawaan `EMAIL=log`: email tidak dikirim dan tidak dicatat terkirim, hanya ditulis ke log (aman untuk
   mencoba). Jadi setelah SMTP aktif, pengingat yang sedang berjalan tetap dikirim lewat email. Setelah tim IT memberi
