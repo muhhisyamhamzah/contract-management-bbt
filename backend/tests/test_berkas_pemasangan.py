@@ -4,6 +4,8 @@ Rencana: docs/superpowers/plans/2026-12-04-pemasangan-server-kantor.md. Nama tet
 systemd `kontrak`, port 8001 (Sismon memakai 8000), database `contract_management_bbt`.
 """
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from app.config import Pengaturan
@@ -70,3 +72,43 @@ def test_update_server_menyimpan_20_backup():
     s = baca("update-server.sh")
     assert "SIMPAN_BACKUP=20" in s
     assert "BACKUP=/srv/kontrak/backup" in s
+
+
+# --- Skrip Mac (deploy.sh, rollback-frontend.sh), meniru deploy.ps1 dan rollback-frontend.ps1 Sismon ---
+
+ROOT = DEPLOY.parent
+
+
+def test_skrip_mac_sintaks_bash_benar():
+    for nama in ("deploy.sh", "rollback-frontend.sh"):
+        hasil = subprocess.run(["bash", "-n", str(ROOT / nama)], capture_output=True, text=True)
+        assert hasil.returncode == 0, (nama, hasil.stderr)
+
+
+def test_deploy_menolak_perubahan_belum_commit(tmp_path):
+    def git(*arg):
+        subprocess.run(["git", *arg], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "uji@contoh.id")
+    git("config", "user.name", "Uji")
+    shutil.copy(ROOT / "deploy.sh", tmp_path / "deploy.sh")
+    (tmp_path / ".env.production").write_text("VITE_API_URL=\n")
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy" / "server.conf").write_text("SERVER=tidak.ada\nALAMAT_APP=https://contoh.invalid\n")
+    (tmp_path / ".gitignore").write_text("deploy/server.conf\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "awal")
+    (tmp_path / "belum.txt").write_text("belum di-commit")
+
+    hasil = subprocess.run(["bash", "deploy.sh"], cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    keluaran = hasil.stdout + hasil.stderr
+    assert hasil.returncode == 1
+    assert "belum di-commit" in keluaran
+    # Gagal di langkah 1: tidak pernah sampai ke langkah yang menyentuh server.
+    assert "5/6" not in keluaran and "6/6" not in keluaran
+
+
+def test_server_conf_tidak_di_commit():
+    hasil = subprocess.run(["git", "check-ignore", "-q", "deploy/server.conf"], cwd=ROOT)
+    assert hasil.returncode == 0

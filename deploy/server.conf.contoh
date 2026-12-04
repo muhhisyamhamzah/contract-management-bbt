@@ -1,0 +1,5 @@
+# Salin menjadi deploy/server.conf (TIDAK di-commit) lalu isi dengan data dari tim IT.
+# SERVER: user dan alamat SSH server kantor (sama dengan server Sismon).
+SERVER=user@alamat-server
+# ALAMAT_APP: alamat website dari tim IT (hanya untuk pesan di akhir deploy.sh).
+ALAMAT_APP=https://ALAMAT_DARI_IT

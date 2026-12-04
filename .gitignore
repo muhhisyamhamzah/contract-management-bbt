@@ -41,3 +41,6 @@ backend/.venv/
 backend/berkas/
 __pycache__/
 .pytest_cache/
+
+# Alamat server untuk deploy.sh (contohnya deploy/server.conf.contoh)
+deploy/server.conf
