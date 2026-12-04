@@ -66,12 +66,18 @@ const JUDUL_KOLOM: { label: string; kelas?: string; urut?: Urutan; hanyaXl?: boo
 ]
 
 function Kontrak() {
-  const [unduhExcel, setUnduhExcel] = useState(false)
+  // Dialog Unduh Excel (impeccable distill, 4 Des 2026): tombol di toolbar membuka pilihan bawaan (semua kontrak),
+  // tombol di bilah tindakan massal membuka dialog dengan kontrak yang dicentang. Dulu keduanya sama persis.
+  const [unduhExcel, setUnduhExcel] = useState<'semua' | 'pilihan' | null>(null)
   const [akanDihapus, setAkanDihapus] = useState<DataKontrak | null>(null)
   const [menghapus, setMenghapus] = useState(false)
   // Kontrak yang dicentang (id). Yang tersaring keluar tetap diingat, tapi tidak ikut tindakan massal.
   const [pilihan, setPilihan] = useState<Set<string>>(() => new Set())
-  const [selesaiMassal, setSelesaiMassal] = useState(false)
+  // Daftar kontrak di dialog Tandai selesai massal, dibekukan saat dialog dibuka (impeccable harden, 4 Des 2026).
+  // Dulu dihitung ulang setiap render, jadi judul, daftar, dan tombol mengecil selama diproses
+  // (sampai "Tandai 0 kontrak selesai?"). null = dialog tertutup.
+  const [daftarSelesai, setDaftarSelesai] = useState<{ kontrak: DataKontrak[]; dilewati: number } | null>(null)
+  const [jumlahDiproses, setJumlahDiproses] = useState(0)
   const [keteranganMassal, setKeteranganMassal] = useState('')
   const [memprosesMassal, setMemprosesMassal] = useState(false)
   const kotakCari = useRef<HTMLInputElement>(null)
@@ -161,11 +167,12 @@ function Kontrak() {
 
   /** Tandai selesai satu per satu (backend belum punya endpoint massal). Yang gagal tetap tercentang. */
   async function tandaiSelesaiMassal() {
-    if (memprosesMassal) return
+    if (memprosesMassal || !daftarSelesai) return
     setMemprosesMassal(true)
     const gagal: string[] = []
     try {
-      for (const k of bisaSelesai) {
+      for (const [urutan, k] of daftarSelesai.kontrak.entries()) {
+        setJumlahDiproses(urutan + 1)
         try {
           await tandaiSelesai(k.id, keteranganMassal.trim())
         } catch (e) {
@@ -176,9 +183,9 @@ function Kontrak() {
     } finally {
       setMemprosesMassal(false)
     }
-    const berhasil = bisaSelesai.length - gagal.length
+    const berhasil = daftarSelesai.kontrak.length - gagal.length
     setPilihan(new Set(gagal))
-    setSelesaiMassal(false)
+    setDaftarSelesai(null)
     setKeteranganMassal('')
     tampilkanToast(
       gagal.length === 0
@@ -284,9 +291,9 @@ function Kontrak() {
         keterangan="Semua kontrak, dari yang paling cepat habis. Klik kontrak untuk melihat detail, mengubah data, atau mencatat adendum."
       />
       <DialogUnduhExcel
-        terbuka={unduhExcel}
-        kontrakTerpilih={terpilih.map((k) => k.id)}
-        onTutup={() => setUnduhExcel(false)}
+        terbuka={unduhExcel !== null}
+        kontrakTerpilih={unduhExcel === 'pilihan' ? terpilih.map((k) => k.id) : undefined}
+        onTutup={() => setUnduhExcel(null)}
       />
 
       <main id="konten" className={`${KELAS_WADAH} flex flex-col gap-4 pb-4`}>
@@ -360,7 +367,7 @@ function Kontrak() {
           />
 
           {kontrak.length > 0 && (
-            <button type="button" onClick={() => setUnduhExcel(true)} className={`${KELAS_TOMBOL_KEDUA} h-12`}>
+            <button type="button" onClick={() => setUnduhExcel('semua')} className={`${KELAS_TOMBOL_KEDUA} h-12`}>
               <Ikon nama="unduh" ukuran={17} /> Unduh Excel
             </button>
           )}
@@ -423,12 +430,15 @@ function Kontrak() {
           <span aria-live="polite" className="sr-only">
             {ringkasanDibacakan}
           </span>
-          {terpilih.length > 0 ? (
-            // Bilah tindakan massal menggantikan kepala panel selama ada kontrak yang dicentang.
+          {/* Bilah tindakan massal menggantikan kepala panel selama ada kontrak yang dicentang, HANYA mulai 1024px
+              (impeccable adapt, 4 Des 2026): kotak centang hanya ada di tabel. Dulu bilah ikut tampil di daftar HP
+              (misalnya jendela dipersempit atau di-zoom setelah mencentang), tanpa cara melihat kontrak mana yang dipilih.
+              Pilihan tetap diingat dan bilah muncul lagi saat layar kembali lebar. */}
+          {terpilih.length > 0 && (
             <div
               role="region"
               aria-label="Tindakan untuk kontrak yang dipilih"
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-garis bg-lembut px-5 py-1.5 md:px-6"
+              className="hidden flex-wrap items-center gap-x-2 gap-y-1 border-b border-garis bg-lembut px-5 py-1.5 md:px-6 lg:flex"
             >
               <span className="mr-auto text-[13px] text-teks">
                 <span className="font-semibold text-judul">{terpilih.length}</span> kontrak dipilih, total nilai{' '}
@@ -436,32 +446,31 @@ function Kontrak() {
               </span>
               <button
                 type="button"
-                onClick={() => setSelesaiMassal(true)}
+                onClick={() => setDaftarSelesai({ kontrak: bisaSelesai, dilewati: terpilih.length - bisaSelesai.length })}
                 disabled={bisaSelesai.length === 0}
                 title={bisaSelesai.length === 0 ? 'Semua kontrak yang dipilih sudah selesai' : undefined}
                 className={`${KELAS_TOMBOL_KEDUA} h-11 text-[13px] disabled:cursor-not-allowed disabled:text-teks-lembut disabled:hover:bg-white`}
               >
                 <Ikon nama="centangLingkaran" ukuran={16} /> Tandai selesai
               </button>
-              <button type="button" onClick={() => setUnduhExcel(true)} className={`${KELAS_TOMBOL_KEDUA} h-11 text-[13px]`}>
+              <button type="button" onClick={() => setUnduhExcel('pilihan')} className={`${KELAS_TOMBOL_KEDUA} h-11 text-[13px]`}>
                 <Ikon nama="unduh" ukuran={16} /> Unduh Excel
               </button>
               <button type="button" onClick={() => setPilihan(new Set())} className={KELAS_TAUTAN_AKSI}>
                 Batal pilih
               </button>
             </div>
-          ) : (
-            <p className="m-0 border-b border-garis px-5 py-3.5 text-[13px] text-teks-lembut md:px-6">
-              <span className="font-semibold text-judul">{hasil.length}</span> kontrak
-              {kataKunci && <> untuk “{kataKunci}”</>}
-              {hasil.length > 0 && (
-                <>
-                  , total nilai <span className="font-semibold text-judul">{formatRupiahSingkat(totalNilai)}</span>
-                  <span className="hidden lg:inline">. Centang kontrak untuk menandai selesai atau mengunduh beberapa sekaligus.</span>
-                </>
-              )}
-            </p>
           )}
+          <p className={`m-0 border-b border-garis px-5 py-3.5 text-[13px] text-teks-lembut md:px-6 ${terpilih.length > 0 ? 'lg:hidden' : ''}`}>
+            <span className="font-semibold text-judul">{hasil.length}</span> kontrak
+            {kataKunci && <> untuk “{kataKunci}”</>}
+            {hasil.length > 0 && (
+              <>
+                , total nilai <span className="font-semibold text-judul">{formatRupiahSingkat(totalNilai)}</span>
+                <span className="hidden lg:inline">. Centang kontrak untuk menandai selesai atau mengunduh beberapa sekaligus.</span>
+              </>
+            )}
+          </p>
 
           {hasil.length > 0 ? (
             <>
@@ -489,14 +498,16 @@ function Kontrak() {
                           scope="col"
                           // Nilai diurutkan dari terbesar; nama dan tanggal berakhir dari awal.
                           aria-sort={aktif ? (k.urut === 'nilai' ? 'descending' : 'ascending') : undefined}
-                          className={`py-3 font-semibold ${k.kelas ?? 'px-4'} ${k.hanyaXl ? 'hidden xl:table-cell' : ''}`}
+                          className={`py-1 font-semibold ${k.kelas ?? 'px-4'} ${k.hanyaXl ? 'hidden xl:table-cell' : ''}`}
                         >
                           {k.urut ? (
+                            // Tinggi 44px (impeccable polish, 4 Des 2026; dulu 32px). Jarak atas-bawah sel dikecilkan ke py-1
+                            // supaya kepala tabel tidak bertambah tinggi (sama dengan kotak centang di kolom pertama).
                             <button
                               type="button"
                               title={`Urutkan: ${LABEL_URUTAN[k.urut]}`}
                               onClick={() => ubahParameter('urut', k.urut as Urutan, 'berakhir')}
-                              className={`-mx-2 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border-none bg-transparent px-2 text-[12px] font-semibold hover:bg-latar hover:text-judul ${
+                              className={`-mx-2 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border-none bg-transparent px-2 text-[12px] font-semibold hover:bg-latar hover:text-judul ${
                                 aktif ? 'text-judul' : 'text-teks-lembut'
                               }`}
                             >
@@ -515,7 +526,7 @@ function Kontrak() {
                         </th>
                       )
                     })}
-                    <th scope="col" className="py-3 pr-4 pl-2">
+                    <th scope="col" className="py-1 pr-4 pl-2">
                       <span className="sr-only">Aksi</span>
                     </th>
                   </tr>
@@ -596,20 +607,21 @@ function Kontrak() {
       />
 
       <DialogKonfirmasi
-        terbuka={selesaiMassal}
-        judul={`Tandai ${bisaSelesai.length} kontrak selesai?`}
+        terbuka={daftarSelesai !== null}
+        judul={`Tandai ${daftarSelesai?.kontrak.length ?? 0} kontrak selesai?`}
         pesan={`Kontrak ditutup dan pengingatnya berhenti. Status adendum "Belum diproses" dan "Sedang diproses" menjadi "Tidak diperpanjang". Keterangan yang sama dipakai untuk semua kontrak dan dicatat di riwayat masing-masing. Kalau salah tutup, kontrak bisa dibuka kembali dari Detail.${
-          terpilih.length > bisaSelesai.length ? ` ${terpilih.length - bisaSelesai.length} kontrak yang sudah selesai dilewati.` : ''
+          daftarSelesai?.dilewati ? ` ${daftarSelesai.dilewati} kontrak yang sudah selesai dilewati.` : ''
         }`}
-        labelKonfirmasi={`Tandai ${bisaSelesai.length} selesai`}
-        labelMemproses="Memproses…"
+        labelKonfirmasi={`Tandai ${daftarSelesai?.kontrak.length ?? 0} selesai`}
+        // Kemajuan per kontrak, karena dikirim satu per satu (belum ada endpoint massal).
+        labelMemproses={`Memproses ${jumlahDiproses} dari ${daftarSelesai?.kontrak.length ?? 0}…`}
         konfirmasiNonaktif={!keteranganMassal.trim()}
         memproses={memprosesMassal}
         onKonfirmasi={tandaiSelesaiMassal}
-        onBatal={() => setSelesaiMassal(false)}
+        onBatal={() => setDaftarSelesai(null)}
       >
         <ul className="m-0 mb-3 flex max-h-40 list-none flex-col gap-1 overflow-y-auto rounded-2xl bg-latar px-4 py-2.5 text-[13px] text-judul">
-          {bisaSelesai.map((k) => (
+          {daftarSelesai?.kontrak.map((k) => (
             <li key={k.id}>
               {k.nama} <span className="text-teks-lembut">({k.nomorPks})</span>
             </li>

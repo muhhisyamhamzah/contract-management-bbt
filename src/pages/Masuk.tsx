@@ -151,7 +151,6 @@ function Masuk() {
                         autoComplete="username"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="nama@banktanah.id"
                         className={`${KELAS_ISIAN} h-12 pl-11`}
                       />
                     </span>

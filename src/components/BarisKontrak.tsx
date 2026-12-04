@@ -42,8 +42,10 @@ function BarisKontrak({ kontrak, dipilih, onPilih, onHapus }: Props) {
   return (
     <tr
       onClick={() => navigate(alamatDetail)}
-      className={`group cursor-pointer border-t border-garis-lembut transition-[background-color] duration-150 hover:bg-latar motion-reduce:transition-none ${
-        dipilih ? 'bg-lembut' : ''
+      // Baris yang dicentang tetap bersorot saat dilewati kursor (impeccable polish, 4 Des 2026): dulu hover:bg-latar
+      // menimpa bg-lembut, sehingga baris terpilih tampak tidak terpilih tepat saat ditunjuk.
+      className={`group cursor-pointer border-t border-garis-lembut transition-[background-color] duration-150 motion-reduce:transition-none ${
+        dipilih ? 'bg-lembut' : 'hover:bg-latar'
       }`}
     >
       {/* Kotak centang: area klik 44px (label), klik tidak membuka Detail. */}
