@@ -50,10 +50,15 @@ def test_nginx_batas_unggah_cukup():
     assert int(m.group(1)) >= Pengaturan().maks_ukuran_berkas_mb + 5
 
 
-def test_nginx_http_dialihkan_ke_https():
+def test_nginx_hanya_http_80_seperti_sismon():
+    # Cek server 4 Des 2026: HTTPS (sertifikat *.banktanah.id) dipasang di perangkat depan kantor, yang meneruskan
+    # ke server ini lewat HTTP port 80. Nginx Sismon hanya "listen 80 default_server". Pengalihan ke https di sini
+    # akan berputar terus, dan port 443 tidak dibuka di server.
     s = baca("nginx-kontrak.conf")
-    blok_80 = s[s.index("listen 80") : s.index("}", s.index("listen 80"))]
-    assert "return 301 https://$host$request_uri" in blok_80
+    tanpa_komentar = "\n".join(b.split("#")[0] for b in s.splitlines())
+    assert re.search(r"^\s*listen 80;", tanpa_komentar, re.M)
+    for terlarang in ("listen 443", "ssl_certificate", "return 301", "default_server"):
+        assert terlarang not in tanpa_komentar, terlarang
 
 
 def test_update_server_backup_sebelum_migrasi():

@@ -19,7 +19,8 @@ di repo folder `deploy/` dan diuji konsistensinya dengan pytest.
 
 ## Global Constraints
 
-- Server: Ubuntu, Nginx 1.18, sertifikat wildcard `*.banktanah.id` (Sectigo, berlaku sampai Jun 2027), sudah dipakai `sismon.banktanah.id`.
+- Server (dicek 4 Des 2026): `bbt@10.254.42.100`, Ubuntu 22.04.5, Python 3.10.12 (tanpa 3.12), PostgreSQL 14 di `127.0.0.1:5432`, Nginx 1.18 hanya port 80, tanpa Node (build di Mac). `/srv` milik root (buat `/srv/kontrak` dengan sudo). `sudo` butuh kata sandi: perintah sudo dijalankan Hisyam sendiri.
+- HTTPS dan sertifikat `*.banktanah.id` dipasang di perangkat depan kantor, BUKAN di server ini. Nginx di server hanya `listen 80`; Sismon memegang `default_server`. Alamat baru perlu diarahkan tim IT di DNS DAN di perangkat depan itu.
 - Jangan mengubah apa pun milik Sismon: folder `/srv/sismon`, layanan `sismon`, port `8000`, database `sismon_bank_tanah`, file Nginx Sismon.
 - Nama tetap: folder `/srv/kontrak`, layanan systemd `kontrak`, port `8001` (hanya `127.0.0.1`), database dan user PostgreSQL `contract_management_bbt` / `kontrak`.
 - Alamat website diberikan tim IT; di repo ditulis sebagai penanda `ALAMAT_DARI_IT` sampai jawabannya ada.
@@ -48,7 +49,8 @@ di repo folder `deploy/` dan diuji konsistensinya dengan pytest.
 | Alamat website (subdomain) | tim IT | Task 3 (`ALAMAT_DARI_IT`), `.env` server |
 | Akses SSH (user, dan apakah `sudo` boleh untuk `systemctl`/Nginx/postgres) | Bang Reza / Arifky | Task 3–5 |
 | Repo GitHub `muhhisyamhamzah/contract-management-bbt` publik atau privat? Kalau privat: deploy key baca-saja untuk server | Hisyam cek sendiri | Task 3 langkah 2 |
-| Letak file sertifikat wildcard di server (salin dari file Nginx Sismon, `/etc/nginx/sites-enabled/`) | Arifky | Task 3 langkah 6 |
+| Alamat baru diarahkan ke server ini di perangkat depan (HTTPS) | tim IT | Task 3 langkah 6 |
+| Python di server 3.10: pin `python-multipart==0.0.32` ATAU Python 3.12 lewat uv di user `bbt` | Hisyam | Task 3 langkah 4 |
 
 Task 1 dan 2 bisa dikerjakan SEKARANG (tanpa server). Task 3–5 menunggu tabel di atas.
 

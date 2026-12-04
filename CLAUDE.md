@@ -351,9 +351,10 @@ Ke atasan (Pak Wahyu):
 - (Opsional) Konfirmasi bahwa hapus permanen tanpa arsip bisa diterima.
 
 Ke tim IT (Bang Reza; kalau diarahkan, lanjut ke Arifky yang memasang Sismon):
-- Nama resmi aplikasi dan alamat (domain).
+- [DIKONFIRMASI Bang Reza, 4 Des 2026] Dipasang di server Sismon (10.254.42.100, user SSH `bbt`), database
+  terpisah. Alamat website dan nama resminya diberikan tim IT (masih ditunggu). Kata sandi server dipegang
+  Hisyam sendiri: tidak ditulis di repo, chat, atau catatan mana pun.
 - Batas ukuran file.
-- Boleh memakai server Sismon (database terpisah) dan akses server. Alamat website diberikan tim IT.
 - (Menyusul, setelah website dipakai) Email kantor untuk pengirim pengingat.
 
 ## Panel VS Code atau terminal
