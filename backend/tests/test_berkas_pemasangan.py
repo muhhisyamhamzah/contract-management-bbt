@@ -112,3 +112,26 @@ def test_deploy_menolak_perubahan_belum_commit(tmp_path):
 def test_server_conf_tidak_di_commit():
     hasil = subprocess.run(["git", "check-ignore", "-q", "deploy/server.conf"], cwd=ROOT)
     assert hasil.returncode == 0
+
+
+# --- Perbaikan dari tinjauan akhir (4 Des 2026) ---
+
+
+def test_update_backend_gagal_diulang_di_deploy_berikutnya():
+    # git pull di server sudah jalan sebelum update-server.sh. Kalau update gagal, deploy berikutnya melihat
+    # backend/ "tidak berubah" dan melewatinya. Penanda dibuat sebelum update dan dihapus hanya kalau berhasil;
+    # selama penanda ada, update backend dipaksa.
+    s = (ROOT / "deploy.sh").read_text(encoding="utf-8")
+    penanda = "/srv/kontrak/.backend-belum-selesai"
+    assert f"[ -f {penanda} ]" in s
+    assert s.index(f"touch {penanda}") < s.index("bash deploy/update-server.sh") < s.index(f"rm -f {penanda}")
+
+
+def test_nginx_index_tidak_disimpan_browser_dan_aset_hilang_404():
+    # index.html lama yang tersimpan di browser menunjuk file /assets/ yang sudah dihapus deploy berikutnya;
+    # tanpa aturan ini file itu dijawab index.html (halaman kosong), bukan 404.
+    s = baca("nginx-kontrak.conf")
+    blok_index = s[s.index("location = /index.html") : s.index("}", s.index("location = /index.html"))]
+    assert 'add_header Cache-Control "no-cache"' in blok_index
+    blok_aset = s[s.index("location /assets/") : s.index("}", s.index("location /assets/"))]
+    assert "try_files $uri =404" in blok_aset

@@ -65,10 +65,14 @@ npm run build || gagal 'Build gagal. Perbaiki error di atas dulu. Server TIDAK d
 # ---------------------------------------------------------------------------
 langkah '5/6 Update backend di server'
 # \$ supaya $ dibaca bash di server, bukan di Mac.
+# Penanda /srv/kontrak/.backend-belum-selesai (tinjauan akhir 4 Des 2026): git pull di server sudah jalan sebelum
+# update-server.sh, jadi kalau update gagal, deploy berikutnya melihat backend/ "tidak berubah". Selama penanda
+# masih ada, update backend dipaksa sampai berhasil.
 ssh -t "$SERVER" "cd /srv/kontrak/app && LAMA=\$(git rev-parse HEAD) && git pull --ff-only && \
-  if [ $PAKSA_BACKEND = ya ] || ! git diff --quiet \$LAMA HEAD -- backend; then bash deploy/update-server.sh; \
+  if [ $PAKSA_BACKEND = ya ] || [ -f /srv/kontrak/.backend-belum-selesai ] || ! git diff --quiet \$LAMA HEAD -- backend; then \
+    touch /srv/kontrak/.backend-belum-selesai && bash deploy/update-server.sh && rm -f /srv/kontrak/.backend-belum-selesai; \
   else echo 'Backend tidak berubah, dilewati.'; fi" \
-  || gagal 'Update di server gagal. Frontend BELUM dikirim, jadi aplikasi masih versi lama.'
+  || gagal 'Update di server gagal. Frontend BELUM dikirim, jadi aplikasi masih versi lama. Perbaiki penyebabnya lalu jalankan ./deploy.sh lagi: update backend akan diulang otomatis.'
 
 # ---------------------------------------------------------------------------
 langkah '6/6 Kirim frontend ke server'
