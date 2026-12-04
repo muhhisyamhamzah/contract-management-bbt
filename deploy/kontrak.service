@@ -1,0 +1,23 @@
+# Layanan backend Contract Management BBT di server kantor (sama polanya dengan layanan `sismon`).
+# Pasang sekali:  sudo cp deploy/kontrak.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#                 sudo systemctl enable --now kontrak
+# Lihat log:      sudo journalctl -u kontrak -n 50 --no-pager
+#
+# USER_SERVER diganti user SSH dari tim IT saat pemasangan pertama (rencana Task 3).
+# Satu worker: pengingat harian (app/jadwal_pengingat.py) berjalan di dalam proses ini. Kalau kelak ditambah worker,
+# pengingat tetap tidak terkirim dobel karena tiap tahap diklaim sekali di tabel pengingat_terkirim.
+# Pengaturan dibaca dari /srv/kontrak/app/backend/.env (tidak di-commit).
+
+[Unit]
+Description=Contract Management BBT (backend FastAPI)
+After=network.target postgresql.service
+
+[Service]
+User=USER_SERVER
+WorkingDirectory=/srv/kontrak/app/backend
+ExecStart=/srv/kontrak/app/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
