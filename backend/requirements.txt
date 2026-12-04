@@ -10,7 +10,9 @@ PyJWT==2.7.0
 bcrypt==5.0.0
 tzdata==2026.4
 # Unggah file (multipart/form-data). Diizinkan Hisyam 25 Nov 2026.
-python-multipart==0.0.34
+# 0.0.32 = versi terakhir untuk Python 3.10 (server kantor, sama dengan Sismon). 0.0.33+ butuh Python 3.11 dan tidak
+# berisi perbaikan celah keamanan (dicek 4 Des 2026). Hisyam 4 Des: tidak memasang Python baru di server kantor.
+python-multipart==0.0.32
 # Cloudflare R2 lewat API S3 (fase 4). Diizinkan Hisyam 30 Nov 2026.
 boto3==1.44.15
 # Web Push (fase 6). Diizinkan Hisyam 1 Des 2026.

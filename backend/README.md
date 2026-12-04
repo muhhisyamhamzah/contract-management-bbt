@@ -8,7 +8,7 @@ Daftar alamat API, isi, jawaban, dan kode galat: [`KONTRAK-API.md`](KONTRAK-API.
 
 ```bash
 cd backend
-/opt/anaconda3/bin/python3.12 -m venv .venv          # Python 3.12, sama dengan Sismon
+/opt/anaconda3/bin/python3.12 -m venv .venv          # laptop: 3.12; server kantor: Python 3.10 (sama dengan Sismon)
 .venv/bin/pip install -r requirements-dev.txt          # server cukup requirements.txt
 cp .env.contoh .env                                    # lalu isi; .env TIDAK PERNAH di-commit
 .venv/bin/alembic upgrade head                         # buat/ubah tabel (lewat DATABASE_URL_MIGRASI)
