@@ -18,6 +18,7 @@ import DialogTinggalkanHalaman from '../components/DialogTinggalkanHalaman'
 import KepalaHalaman from '../components/KepalaHalaman'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
+import IsianTanggal from '../components/IsianTanggal'
 import KeadaanKosong from '../components/KeadaanKosong'
 import UnggahFile from '../components/UnggahFile'
 import PilihanPerpanjangan from '../components/PilihanPerpanjangan'
@@ -347,11 +348,10 @@ function FormKontrak() {
               </IsianForm>
               <IsianForm id="isian-tanggalPks" label="Tanggal PKS" wajib galat={galat.tanggalPks}>
                 {(props) => (
-                  <input
+                  <IsianTanggal
                     {...props}
-                    type="date"
                     value={data.tanggalPks}
-                    onChange={(e) => ubah('tanggalPks', e.target.value)}
+                    onChange={(nilai) => ubah('tanggalPks', nilai)}
                     className={`${KELAS_ISIAN} h-12`}
                   />
                 )}
@@ -363,23 +363,21 @@ function FormKontrak() {
             <div className="grid gap-5 md:grid-cols-3">
               <IsianForm id="isian-tanggalMulai" label="Awal kontrak" wajib galat={galat.tanggalMulai}>
                 {(props) => (
-                  <input
+                  <IsianTanggal
                     {...props}
-                    type="date"
                     value={data.tanggalMulai}
-                    onChange={(e) => ubah('tanggalMulai', e.target.value)}
+                    onChange={(nilai) => ubah('tanggalMulai', nilai)}
                     className={`${KELAS_ISIAN} h-12`}
                   />
                 )}
               </IsianForm>
               <IsianForm id="isian-tanggalBerakhir" label="Akhir kontrak" wajib galat={galat.tanggalBerakhir}>
                 {(props) => (
-                  <input
+                  <IsianTanggal
                     {...props}
-                    type="date"
                     value={data.tanggalBerakhir}
                     min={data.tanggalMulai || undefined}
-                    onChange={(e) => ubah('tanggalBerakhir', e.target.value)}
+                    onChange={(nilai) => ubah('tanggalBerakhir', nilai)}
                     className={`${KELAS_ISIAN} h-12`}
                   />
                 )}

@@ -17,6 +17,7 @@ import DialogKonfirmasi from '../components/DialogKonfirmasi'
 import DialogTinggalkanHalaman from '../components/DialogTinggalkanHalaman'
 import Ikon from '../components/Ikon'
 import IsianForm from '../components/IsianForm'
+import IsianTanggal from '../components/IsianTanggal'
 import KeadaanKosong from '../components/KeadaanKosong'
 import KepalaHalaman from '../components/KepalaHalaman'
 import TabelBanding from '../components/TabelBanding'
@@ -296,11 +297,10 @@ function CatatAdendum() {
             />
             <IsianForm id="isian-adendum-tanggalAdendum" label="Tanggal adendum" wajib galat={galat.tanggalAdendum} className="sm:max-w-[280px]">
               {(props) => (
-                <input
+                <IsianTanggal
                   {...props}
-                  type="date"
                   value={isian.tanggalAdendum}
-                  onChange={(e) => ubah('tanggalAdendum', e.target.value)}
+                  onChange={(nilai) => ubah('tanggalAdendum', nilai)}
                   className={`${KELAS_ISIAN} h-12`}
                 />
               )}
@@ -317,13 +317,12 @@ function CatatAdendum() {
                 petunjuk={`Sekarang ${formatTanggal(kontrak.tanggalBerakhir)}.`}
               >
                 {(props) => (
-                  <input
+                  <IsianTanggal
                     {...props}
-                    type="date"
                     value={isian.tanggalBerakhir}
                     // Paling cepat sehari setelah akhir sekarang, sama dengan aturan pemeriksaan.
                     min={geserTanggal(kontrak.tanggalBerakhir, 1)}
-                    onChange={(e) => ubah('tanggalBerakhir', e.target.value)}
+                    onChange={(nilai) => ubah('tanggalBerakhir', nilai)}
                     className={`${KELAS_ISIAN} h-12`}
                   />
                 )}

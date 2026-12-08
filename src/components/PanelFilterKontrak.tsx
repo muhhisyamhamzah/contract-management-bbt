@@ -16,6 +16,7 @@ import {
 import { usePopover } from '../lib/popover'
 import { STATUS_PERPANJANGAN } from '../lib/status'
 import { KELAS_ISIAN, KELAS_TOMBOL_KEDUA } from '../lib/tataLetak'
+import IsianTanggal from './IsianTanggal'
 import Ikon from './Ikon'
 
 type Props = {
@@ -146,21 +147,19 @@ function PanelFilterKontrak({ filter, jumlahAktif, onUbah, onHapusSemua }: Props
                 <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                   <label className="flex flex-col gap-1 text-[12px] font-semibold text-teks-lembut">
                     Dari
-                    <input
-                      type="date"
+                    <IsianTanggal
                       value={filter.dari ?? ''}
                       max={filter.sampai ?? undefined}
-                      onChange={(e) => onUbah({ dari: e.target.value || null })}
+                      onChange={(nilai) => onUbah({ dari: nilai || null })}
                       className={`${KELAS_ISIAN} h-11`}
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-[12px] font-semibold text-teks-lembut">
                     Sampai
-                    <input
-                      type="date"
+                    <IsianTanggal
                       value={filter.sampai ?? ''}
                       min={filter.dari ?? undefined}
-                      onChange={(e) => onUbah({ sampai: e.target.value || null })}
+                      onChange={(nilai) => onUbah({ sampai: nilai || null })}
                       className={`${KELAS_ISIAN} h-11`}
                     />
                   </label>
