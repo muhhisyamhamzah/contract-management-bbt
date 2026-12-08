@@ -331,7 +331,7 @@ function Admin() {
           pilihan={daftarAlasan.map((a) => ({ nilai: a, label: a }))}
           nilai={alasanNonaktif}
           onUbah={setAlasanNonaktif}
-          // Tombol Nonaktifkan mati sampai alasan dipilih; petunjuk ini menjelaskan kenapa (impeccable clarify).
+          // Tombol Nonaktifkan mati sampai alasan dipilih; petunjuk ini menjelaskan kenapa.
           petunjuk={alasanNonaktif ? undefined : 'Pilih alasan untuk melanjutkan.'}
         />
         <div className="mt-3 flex flex-col gap-1.5">

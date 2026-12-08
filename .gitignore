@@ -29,9 +29,6 @@ dist-ssr
 !.env.example
 !.env.production
 
-# Berkas kerja skill impeccable (laporan, mode live)
-.impeccable/
-
 # Screenshot mockup (bisa dibuat ulang dari file HTML di mockup/)
 mockup/*.png
 !.env.contoh

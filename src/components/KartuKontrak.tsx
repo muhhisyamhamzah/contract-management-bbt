@@ -45,7 +45,7 @@ function KartuKontrak({ kontrak }: Props) {
       </span>
 
       <span className="mt-auto flex items-baseline justify-between gap-3">
-        {/* Nomor PKS yang mengalah kalau panjang; nilai rupiah tidak pernah terpatah (impeccable harden). */}
+        {/* Nomor PKS yang mengalah kalau panjang; nilai rupiah tidak pernah terpatah. */}
         <span className="min-w-0 text-[13px] text-teks-lembut">{kontrak.nomorPks}</span>
         <span className="flex-none text-[15px] font-bold whitespace-nowrap text-judul">{formatRupiahSingkat(kontrak.nilai)}</span>
       </span>

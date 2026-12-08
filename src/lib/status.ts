@@ -126,7 +126,7 @@ type TampilanStatus = {
   /**
    * Kotak kecil status (garis waktu Beranda, ringkasan status). Sama dengan kelasBar, kecuali "segera":
    * emas #E0A100 hanya 2,27:1 di putih (pengecualian MASTER.md), jadi kotaknya diberi tepi segera-teks (6,58:1)
-   * supaya bentuknya tetap terlihat 3:1 tanpa mengganti emas (impeccable colorize, 24 Nov 2026).
+   * supaya bentuknya tetap terlihat 3:1 tanpa mengganti emas (24 Nov 2026).
    */
   kelasKotak: string
 }

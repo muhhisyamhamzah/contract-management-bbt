@@ -1,6 +1,6 @@
 # Contract Management BBT
 
-Website pencatatan dan pemantauan kontrak (PKS) Badan Bank Tanah. Aturan proyek: `CLAUDE.md`.
+Website pencatatan dan pemantauan kontrak (PKS) Badan Bank Tanah.
 Rancangan backend: `docs/RANCANGAN-BACKEND.md`.
 
 ## Menjalankan website

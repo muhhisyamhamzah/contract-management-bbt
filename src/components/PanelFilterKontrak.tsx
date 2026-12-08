@@ -197,7 +197,7 @@ function PanelFilterKontrak({ filter, jumlahAktif, onUbah, onHapusSemua }: Props
             <button
               type="button"
               // aria-disabled, bukan disabled: tombol yang menjadi disabled saat difokus membuang fokus
-              // di Safari dan Firefox (impeccable harden, 24 Nov 2026).
+              // di Safari dan Firefox (24 Nov 2026).
               onClick={() => jumlahAktif > 0 && onHapusSemua()}
               aria-disabled={jumlahAktif === 0}
               className="min-h-11 cursor-pointer border-none bg-transparent px-1 text-[13px] font-semibold text-aksi hover:text-aksi-tua aria-disabled:cursor-not-allowed aria-disabled:text-teks-lembut"

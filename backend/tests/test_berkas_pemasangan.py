@@ -1,6 +1,6 @@
 """Berkas pemasangan di server kantor (folder deploy/ di root repo), meniru Sismon.
 
-Rencana: docs/superpowers/plans/2026-12-04-pemasangan-server-kantor.md. Nama tetap: folder /srv/kontrak, layanan
+Nama tetap: folder /srv/kontrak, layanan
 systemd `kontrak`, port 8001 (Sismon memakai 8000), database `contract_management_bbt`.
 """
 import re

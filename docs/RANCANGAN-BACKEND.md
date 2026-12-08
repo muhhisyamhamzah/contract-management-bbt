@@ -1,7 +1,7 @@
 # Rancangan backend Contract Management BBT
 
 Status: **rancangan, belum dibuat** (25 Nov 2026). Disusun dengan skill api-and-interface-design.
-Tanda keputusan sama dengan CLAUDE.md: [ASUMSI] keputusan sementara tim, [TERBUKA] menunggu atasan.
+Tanda keputusan: [ASUMSI] keputusan sementara tim, [TERBUKA] menunggu atasan.
 
 Prinsip utamanya **kontrak dulu, kode belakangan**. Bentuk data API sama persis dengan tipe di `src/types/kontrak.ts`,
 dan setiap operasi di `NilaiData` (`src/lib/data.ts`) punya satu endpoint. Jadi frontend tinggal mengganti isi
@@ -132,7 +132,7 @@ Indeks: `tanggal_berakhir` (pengingat). [TERBUKA] Termin pembayaran **tidak** di
 
 **riwayat**: id, waktu, oleh_id (FK akun null, SET NULL), oleh_nama (teks), aksi (`tambah`/`ubah`/`hapus`/`selesai`/`unggah`/`akun`),
 rincian (teks), kontrak_id (FK null, ON DELETE SET NULL). Indeks: `waktu desc`, `kontrak_id`.
-`oleh_nama` disimpan sebagai teks karena akun nonaktif boleh dihapus (CLAUDE.md, 19 Nov 2026).
+`oleh_nama` disimpan sebagai teks karena akun nonaktif boleh dihapus (keputusan tim, 19 Nov 2026).
 
 **percobaan_masuk**: id, akun_id, waktu, berhasil. Dipakai `batas_masuk.py`.
 
@@ -161,7 +161,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 
 - Gagal masuk memetakan `HasilMasuk`: akun tidak ada atau nonaktif → 401 `AKUN_TIDAK_DITEMUKAN` / `AKUN_NONAKTIF`;
   sandi salah → 401 `SANDI_SALAH` + `sisaPercobaan`; terlalu sering → 423 `TERKUNCI` + `sisaDetik`.
-- Pesan "akun tidak ditemukan" sengaja dibedakan karena CLAUDE.md memintanya. [ASUMSI] Dari sisi keamanan,
+- Pesan "akun tidak ditemukan" sengaja dibedakan atas permintaan tim. [ASUMSI] Dari sisi keamanan,
   pesan ini membocorkan email mana yang terdaftar. Perlu dikonfirmasi tim IT.
 - Batas: 5 percobaan gagal (`MAKS_PERCOBAAN_MASUK`), lalu dikunci. [ASUMSI] 5 menit di server (demo 60 detik).
 - Token berlaku 12 jam [ASUMSI]. Token membawa sidik hash kata sandi (pola Sismon), jadi ganti atau reset kata sandi
@@ -173,7 +173,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 |---|---|---|---|---|
 | GET | `/kontrak` | login | → `Kontrak[]` | daftar, Beranda |
 | GET | `/kontrak/{id}` | login | → `Kontrak` | Detail |
-| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (**wajib**, CLAUDE.md) → 201 `Kontrak` | `tambahKontrak` |
+| POST | `/kontrak` | login | multipart: `data` (JSON) + `filePks` (**wajib**) → 201 `Kontrak` | `tambahKontrak` |
 | PATCH | `/kontrak/{id}` | login | `{revisi, ...field yang berubah}` → `Kontrak` | `ubahKontrak` |
 | POST | `/kontrak/{id}/pks` | login | multipart: `data` (JSON, berisi `revisi`) + `filePks` → `Kontrak` | `gantiPks` |
 | DELETE | `/kontrak/{id}` | login | → 204 | `hapusKontrak` |
@@ -207,7 +207,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
   dicek di satu tempat, dan tidak ada file yatim kalau penyimpanan ke database gagal.
 - Batas ukuran file: [TERBUKA] pertanyaan untuk atasan. Untuk sementara `MAKS_UKURAN_BERKAS_MB=25` di `.env` [ASUMSI].
   Lebih dari itu → 413.
-- Semua jenis file boleh (CLAUDE.md), tetapi `Content-Disposition` unduhan selalu `attachment` untuk jenis selain
+- Semua jenis file boleh (keputusan tim), tetapi `Content-Disposition` unduhan selalu `attachment` untuk jenis selain
   PDF dan gambar, supaya file HTML atau SVG tidak dijalankan di browser.
 - Tautan R2 bertanda tangan berlaku `TAUTAN_MENIT` (10 menit) [ASUMSI]. Jenis isi dan `Content-Disposition` di tautan
   mengikuti aturan yang sama dengan mode disk (`berkas.aturan_tampil`). Di mode R2, `GET /api/berkas/{id}` menjawab 404
@@ -253,7 +253,7 @@ Kolom "Padanan" menunjuk fungsi di `NilaiData` yang akan memanggilnya.
 | DELETE | `/push/langganan` | login | `{endpoint}` → 204 |
 
 - Riwayat dibagi per halaman dengan kursor (`sebelum` = id terakhir yang sudah tampil), karena jumlahnya terus bertambah.
-- Pengguna biasa hanya menerima riwayat kontrak. Riwayat akun (`aksi = akun`) hanya untuk admin (CLAUDE.md).
+- Pengguna biasa hanya menerima riwayat kontrak. Riwayat akun (`aksi = akun`) hanya untuk admin (keputusan tim).
 - Isi notifikasi lonceng tetap disusun frontend dari daftar kontrak (`susunNotifikasi`). Backend hanya menyimpan
   mana yang sudah dibaca, per akun, supaya tetap sama di HP dan laptop. Maksimal 500 id per kiriman, id 1–100 karakter.
 - Langganan push: satu baris per browser (endpoint unik). Browser yang sama dipakai akun lain dipindah ke akun yang

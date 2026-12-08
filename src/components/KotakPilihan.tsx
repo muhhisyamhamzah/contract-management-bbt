@@ -1,4 +1,4 @@
-// Kotak pilihan (select) dengan panah sendiri (impeccable polish, 1 Des 2026). Panah bawaan browser kecil, menempel di
+// Kotak pilihan (select) dengan panah sendiri (1 Des 2026). Panah bawaan browser kecil, menempel di
 // tepi kanan, dan bentuknya beda di tiap browser. Di sini panah bawaan dimatikan (appearance-none) dan diganti ikon
 // "bawah" dari Ikon.tsx dengan jarak lega dari tepi. Daftar pilihan yang terbuka tetap bawaan browser, jadi keyboard,
 // pembaca layar, dan pemilih di HP tetap bekerja seperti biasa.

@@ -39,7 +39,7 @@ function DaftarAgenda({ daftar }: Props) {
       // Ukur tanpa batas dulu, supaya posisi semua kartu terbaca.
       el.style.maxHeight = ''
       // Di HP (1 kolom) daftar tidak dibatasi: scroll di dalam kotak yang ada di dalam halaman yang juga di-scroll
-      // membuat jari "terjebak" di layar sentuh, dan 2 baris di sana hanya 2 kartu (impeccable adapt, 25 Nov 2026).
+      // membuat jari "terjebak" di layar sentuh, dan 2 baris di sana hanya 2 kartu (25 Nov 2026).
       const baru = window.matchMedia('(min-width: 768px)').matches ? hitungTinggi(el) : null
       setTinggi(baru)
       setSisa(baru === null ? 0 : Array.from(el.children).filter((c) => (c as HTMLElement).offsetTop >= baru).length)
@@ -87,7 +87,7 @@ function DaftarAgenda({ daftar }: Props) {
         id="daftar-agenda"
         aria-label={`${daftar.length} kontrak di agenda`}
         // -m-1 p-1: ruang 4px di dalam kotak scroll supaya garis fokus kartu (2px + jarak 2px) tidak terpotong,
-        // tanpa menggeser posisi kartu (impeccable harden, 24 Nov 2026).
+        // tanpa menggeser posisi kartu (24 Nov 2026).
         className={`relative -m-1 grid list-none gap-4 p-1 md:grid-cols-2 xl:grid-cols-3 ${
           tinggi !== null ? 'overflow-y-auto' : ''
         }`}

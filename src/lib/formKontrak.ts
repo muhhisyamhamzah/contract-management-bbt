@@ -64,7 +64,7 @@ export type GalatForm = Partial<Record<KolomForm, string>>
 /** Membuang semua karakter selain angka, misalnya "1.200.000" menjadi "1200000". */
 /**
  * Paling banyak 15 digit (sampai Rp 999 triliun). Angka JavaScript hanya akurat sampai sekitar 9 kuadriliun,
- * jadi salah ketik dengan terlalu banyak digit bisa tersimpan keliru tanpa peringatan (impeccable harden, 19 Nov 2026).
+ * jadi salah ketik dengan terlalu banyak digit bisa tersimpan keliru tanpa peringatan (19 Nov 2026).
  */
 export const MAKS_DIGIT_NILAI = 15
 

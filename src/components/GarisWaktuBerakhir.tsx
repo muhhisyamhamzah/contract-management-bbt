@@ -48,7 +48,7 @@ function GarisWaktuBerakhir({ daftar, kelas }: Props) {
               {/* Kotak kavling, disusun dari bawah ke atas. */}
               <span aria-hidden="true" className="flex h-[92px] flex-col-reverse items-center gap-1">
                 {/* Diurutkan per status (urutan keterangan), jadi warna yang sama berkumpul dan mudah dihitung,
-                    tidak hanya dibedakan dari warna yang berselang-seling (impeccable colorize, 24 Nov 2026). */}
+                    tidak hanya dibedakan dari warna yang berselang-seling (24 Nov 2026). */}
                 {[...bulan.kontrak]
                   .sort((a, b) => URUTAN_STATUS.indexOf(hitungStatus(a)) - URUTAN_STATUS.indexOf(hitungStatus(b)))
                   .slice(0, MAKS_KOTAK)

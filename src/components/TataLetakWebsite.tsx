@@ -41,8 +41,8 @@ function TataLetakWebsite() {
       {/* Latar mozaik kavling di semua halaman (60% atas layar, lalu memudar). */}
       <Mozaik />
       {/* Melompat ke judul halaman (h1), bukan ke <main>: judul dan tombol utama (misalnya Tandai selesai,
-          Tambah akun) berada di kepala halaman, di atas <main>, jadi dulu ikut terlewati (impeccable harden,
-          19 Nov 2026). Tanpa JavaScript, href="#konten" tetap jadi cadangan. */}
+          Tambah akun) berada di kepala halaman, di atas <main>, jadi dulu ikut terlewati
+          (19 Nov 2026). Tanpa JavaScript, href="#konten" tetap jadi cadangan. */}
       <a
         href="#konten"
         onClick={(event) => {

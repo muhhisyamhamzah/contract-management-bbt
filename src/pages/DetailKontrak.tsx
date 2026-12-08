@@ -96,7 +96,7 @@ function DetailKontrak() {
 
   const status = hitungStatus(kontrak)
   const sudahSelesai = status === 'selesai'
-  // Tombol utama mengikuti keadaan (impeccable critique/polish, 19 Nov 2026). Dulu "Tandai selesai" selalu navy,
+  // Tombol utama mengikuti keadaan (19 Nov 2026). Dulu "Tandai selesai" selalu navy,
   // juga pada kontrak yang baru diperpanjang, sehingga tindakan yang sulit dibatalkan menjadi yang paling menonjol.
   // - berjalan: tidak ada tombol utama;
   // - segera habis / lewat: keputusan perpanjang (Catat adendum) atau Tandai selesai. Yang sudah diputuskan di
@@ -111,7 +111,7 @@ function DetailKontrak() {
         : null
   // Kontrak yang mendekati / melewati akhir tapi perpanjangannya belum diputuskan mendapat kotak keputusan di atas
   // isi halaman ("Kontrak ini lewat 8 hari. Diperpanjang?"). Tombol Catat adendum dan Tandai selesai pindah ke kotak
-  // itu supaya tidak ganda di kepala halaman (impeccable clarify, 19 Nov 2026).
+  // itu supaya tidak ganda di kepala halaman (19 Nov 2026).
   const tampilKeputusan = perluKeputusan && kontrak.perpanjangan === 'belum'
   const kalimatSisa = status === 'lewat' ? teksSisaHari(kontrak).toLowerCase() : `habis ${teksJarakHari(kontrak.tanggalBerakhir)}`
   // Tandai selesai mengubah status adendum yang belum diputuskan / sedang diproses menjadi "Tidak diperpanjang".
@@ -240,7 +240,7 @@ function DetailKontrak() {
         aksi={
           // Tombol utama (navy) mengikuti keadaan kontrak, lihat `tombolUtama` di atas.
           // HP: Ubah dan Catat adendum berdua di baris pertama (lebar sama), Tandai selesai melebar di baris kedua
-          // bersama menu. Urutan yang terlihat = urutan Tab = urutan di laptop (impeccable polish, 19 Nov 2026).
+          // bersama menu. Urutan yang terlihat = urutan Tab = urutan di laptop (19 Nov 2026).
           // Mulai sm: satu baris. Kolom: [setengah lebar][sisa][44px menu] (gap-2.5 = 10px), jadi Ubah (kolom 1)
           // dan Catat adendum (kolom 2+3) tepat setengah lebar, Tandai selesai (kolom 1+2) + menu (kolom 3).
           <div className="grid w-full grid-cols-[calc(50%-5px)_1fr_44px] gap-2.5 sm:flex sm:w-auto sm:items-center">
@@ -338,7 +338,7 @@ function DetailKontrak() {
               <span>
                 <strong>Kontrak sudah ditandai selesai.</strong> Pengingat untuk kontrak ini sudah berhenti.
                 {kontrak.keteranganSelesai && <> Keterangan: {kontrak.keteranganSelesai}</>}{' '}
-                {/* Salah tutup bisa dibatalkan di sini atau lewat menu ⋮ (impeccable harden, 19 Nov 2026). */}
+                {/* Salah tutup bisa dibatalkan di sini atau lewat menu ⋮ (19 Nov 2026). */}
                 <button
                   type="button"
                   onClick={() => setKonfirmasiBuka(true)}

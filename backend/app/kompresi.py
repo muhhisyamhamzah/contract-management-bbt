@@ -1,7 +1,7 @@
 """Kompresi gzip untuk jawaban API, kecuali file dokumen.
 
 Daftar kontrak (GET /api/kontrak) membawa data versi setiap dokumen; dengan ratusan kontrak asli jawabannya
-ratusan KB, dan gzip membuatnya sekitar 6 kali lebih kecil (impeccable optimize, 26 Nov 2026).
+ratusan KB, dan gzip membuatnya sekitar 6 kali lebih kecil (26 Nov 2026).
 File di /api/berkas/ tidak dikompresi: PDF dan gambar sudah terkompresi, dan penampil PDF butuh ukuran asli.
 Memakai GZipMiddleware bawaan Starlette (tanpa library baru).
 """

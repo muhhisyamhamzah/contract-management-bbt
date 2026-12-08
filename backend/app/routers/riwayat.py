@@ -1,6 +1,6 @@
 """Riwayat perubahan, terbaru dulu, per halaman dengan kursor (rancangan bagian 4 "Riwayat").
 
-Pengguna biasa hanya menerima riwayat kontrak; riwayat akun (aksi "akun") hanya untuk admin (CLAUDE.md).
+Pengguna biasa hanya menerima riwayat kontrak; riwayat akun (aksi "akun") hanya untuk admin (keputusan tim).
 """
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse

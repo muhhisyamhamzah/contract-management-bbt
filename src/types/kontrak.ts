@@ -1,5 +1,5 @@
 // Semua definisi tipe aplikasi disimpan di sini, supaya mudah diubah saat
-// kolom final dari atasan berubah (lihat CLAUDE.md bagian "Data kontrak").
+// kolom final dari atasan berubah (lihat docs/KEBUTUHAN-WEBSITE.md bagian 3).
 
 /**
  * Status kontrak. Tidak diisi manual, tapi dihitung dari tanggal akhir

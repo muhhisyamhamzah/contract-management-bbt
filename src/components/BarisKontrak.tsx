@@ -26,7 +26,7 @@ type Props = {
   onHapus: (kontrak: Kontrak) => void
 }
 
-/** Tombol ikon di kolom aksi. Area klik 44px (impeccable polish, 25 Nov 2026; dulu 40px): tabel ini juga tampil
+/** Tombol ikon di kolom aksi. Area klik 44px (25 Nov 2026; dulu 40px): tabel ini juga tampil
  * di laptop layar sentuh dan tablet mendatar mulai 1280px, jadi aturan 44px tetap berlaku. */
 const KELAS_TOMBOL_IKON =
   'flex size-11 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-teks-lembut no-underline transition-[background-color,color] duration-150 motion-reduce:transition-none'
@@ -42,7 +42,7 @@ function BarisKontrak({ kontrak, dipilih, onPilih, onHapus }: Props) {
   return (
     <tr
       onClick={() => navigate(alamatDetail)}
-      // Baris yang dicentang tetap bersorot saat dilewati kursor (impeccable polish, 4 Des 2026): dulu hover:bg-latar
+      // Baris yang dicentang tetap bersorot saat dilewati kursor (4 Des 2026): dulu hover:bg-latar
       // menimpa bg-lembut, sehingga baris terpilih tampak tidak terpilih tepat saat ditunjuk.
       className={`group cursor-pointer border-t border-garis-lembut transition-[background-color] duration-150 motion-reduce:transition-none ${
         dipilih ? 'bg-lembut' : 'hover:bg-latar'

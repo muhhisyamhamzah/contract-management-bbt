@@ -45,7 +45,7 @@ sudo nginx -t
 ```
 
 - [ ] `nginx -t` menampilkan **"syntax is ok"** dan **"test is successful"**.
-      **Kalau gagal, JANGAN reload.** Hapus dulu pengaturannya dengan `sudo rm /etc/nginx/sites-enabled/kontrak`, lalu kirim pesan error-nya ke Claude.
+      **Kalau gagal, JANGAN reload.** Hapus dulu pengaturannya dengan `sudo rm /etc/nginx/sites-enabled/kontrak`, lalu catat pesan error-nya.
 - [ ] Muat ulang Nginx: `sudo systemctl reload nginx`
 - [ ] **Langsung cek bahwa Sismon masih terbuka** di https://sismon.banktanah.id/masuk.
 
@@ -104,11 +104,11 @@ Tentukan dari sekarang, jangan baru diputuskan saat panik.
 
 | Kalau terjadi | Lakukan |
 |---|---|
-| `nginx -t` gagal | Jangan reload. `sudo rm /etc/nginx/sites-enabled/kontrak`. Kirim error ke Claude. |
+| `nginx -t` gagal | Jangan reload. `sudo rm /etc/nginx/sites-enabled/kontrak`. Catat pesan error-nya. |
 | **Sismon tidak bisa dibuka** setelah reload | **Langsung** `sudo rm /etc/nginx/sites-enabled/kontrak && sudo nginx -t && sudo systemctl reload nginx`, lalu kabari Bang Reza. Sismon nomor satu. |
 | `<ALAMAT>` malah menampilkan Sismon | Permintaan nyasar ke Sismon. Cek `server_name` dan tanyakan ke IT apakah header `Host` diteruskan. Sismon sendiri aman. |
 | Halaman putih atau rusak setelah `./deploy.sh` | **[Mac]** `./rollback-frontend.sh` |
-| Login gagal atau muncul error 500 | **[Server]** `sudo journalctl -u kontrak -n 50`, kirim hasilnya ke Claude. |
-| Database rusak setelah update backend | Pulihkan dari `/srv/kontrak/backup/sebelum-update-*.dump` yang terakhir. Minta Claude menuliskan perintahnya, jangan menebak. |
+| Login gagal atau muncul error 500 | **[Server]** `sudo journalctl -u kontrak -n 50`, periksa pesan error-nya. |
+| Database rusak setelah update backend | Pulihkan dari `/srv/kontrak/backup/sebelum-update-*.dump` yang terakhir. Pastikan perintah pemulihannya benar sebelum dijalankan, jangan menebak. |
 
 **Yang tidak boleh disentuh:** `/srv/sismon`, layanan `sismon`, port 8000, database `sismon_bank_tanah`, dan `/etc/nginx/sites-available/sismon`.

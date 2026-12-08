@@ -1,4 +1,4 @@
-// Judul tab browser per halaman (impeccable harden, 19 Nov 2026; WCAG 2.4.2 "Page Titled").
+// Judul tab browser per halaman (19 Nov 2026; WCAG 2.4.2 "Page Titled").
 // Sebelumnya semua halaman berjudul sama, jadi pengguna dengan banyak tab dan pengguna pembaca layar
 // tidak tahu halaman mana yang terbuka. Pola: "Nama halaman | Contract Management BBT".
 

@@ -14,7 +14,7 @@ type Props = {
 }
 
 // Tombol memakai aria-disabled, bukan disabled: tombol "berikutnya" yang menjadi disabled di halaman terakhir
-// saat masih difokus membuang fokus di Safari dan Firefox (impeccable harden, 24 Nov 2026).
+// saat masih difokus membuang fokus di Safari dan Firefox (24 Nov 2026).
 const KELAS_TOMBOL_HALAMAN =
   'flex size-11 cursor-pointer items-center justify-center rounded-full border border-garis-input bg-white text-judul transition-[background-color] duration-150 hover:bg-latar aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white motion-reduce:transition-none'
 

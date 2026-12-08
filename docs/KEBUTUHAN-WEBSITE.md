@@ -1,7 +1,7 @@
 # Kebutuhan Website Contract Management BBT
 
-Ringkasan keputusan per 16 November 2026. File ini menggantikan arah "aplikasi HP" di `CLAUDE.md`.
-Kalau ada yang bertentangan dengan `CLAUDE.md`, ikuti file ini dan usulkan perubahan `CLAUDE.md` ke Hisyam dulu.
+Ringkasan keputusan per 16 November 2026. File ini menggantikan arah awal "aplikasi HP".
+Kalau ada yang bertentangan dengan catatan lain, ikuti file ini.
 
 Tanda di dokumen ini:
 - **[DIKONFIRMASI]** sudah dijawab atasan (Pak Wahyu, kepala divisi umum)
@@ -134,18 +134,16 @@ Mengikuti pola Sismon supaya bisa dirawat tim IT BBT:
 ## 10. Aturan kerja
 
 - Jangan commit atau push tanpa izin Hisyam.
-- Jangan menjalankan Claude Code di terminal dan di panel pada projek yang sama secara bersamaan.
 - Kerjakan bertahap dan laporkan tiap tahap.
 - Tandai jelas mana yang asumsi dan mana yang sudah dikonfirmasi.
 
 ## 11. Urutan kerja berikutnya
 
 1. Hisyam memutuskan usulan visual (bagian 8) dan memilih versi desain bersama atasan.
-2. Perbarui `CLAUDE.md` mengikuti file ini (minta persetujuan Hisyam dulu).
-3. Ubah tipe data dan data contoh (`src/types/kontrak.ts`, `src/data/`) sesuai bagian 3–4.
-4. Ubah tata letak dari aplikasi HP menjadi website responsif, halaman demi halaman.
-5. Siapkan backend mengikuti pola Sismon.
-6. Audit UI (kontras, keyboard, label form) setelah versi website jalan.
+2. Ubah tipe data dan data contoh (`src/types/kontrak.ts`, `src/data/`) sesuai bagian 3–4.
+3. Ubah tata letak dari aplikasi HP menjadi website responsif, halaman demi halaman.
+4. Siapkan backend mengikuti pola Sismon.
+5. Audit UI (kontras, keyboard, label form) setelah versi website jalan.
 
 ## 12. Pertanyaan yang masih harus ditanyakan ke atasan
 

@@ -1,4 +1,4 @@
-"""Kompresi gzip jawaban JSON (impeccable optimize, 26 Nov 2026).
+"""Kompresi gzip jawaban JSON (26 Nov 2026).
 
 Daftar kontrak membawa data versi setiap dokumen, jadi dengan ratusan kontrak asli jawabannya ratusan KB.
 JSON dikompresi (sekitar 6 kali lebih kecil); file dokumen (/api/berkas) tidak, karena PDF dan gambar sudah

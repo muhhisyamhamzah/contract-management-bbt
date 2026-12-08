@@ -66,14 +66,14 @@ const JUDUL_KOLOM: { label: string; kelas?: string; urut?: Urutan; hanyaXl?: boo
 ]
 
 function Kontrak() {
-  // Dialog Unduh Excel (impeccable distill, 4 Des 2026): tombol di toolbar membuka pilihan bawaan (semua kontrak),
+  // Dialog Unduh Excel (4 Des 2026): tombol di toolbar membuka pilihan bawaan (semua kontrak),
   // tombol di bilah tindakan massal membuka dialog dengan kontrak yang dicentang. Dulu keduanya sama persis.
   const [unduhExcel, setUnduhExcel] = useState<'semua' | 'pilihan' | null>(null)
   const [akanDihapus, setAkanDihapus] = useState<DataKontrak | null>(null)
   const [menghapus, setMenghapus] = useState(false)
   // Kontrak yang dicentang (id). Yang tersaring keluar tetap diingat, tapi tidak ikut tindakan massal.
   const [pilihan, setPilihan] = useState<Set<string>>(() => new Set())
-  // Daftar kontrak di dialog Tandai selesai massal, dibekukan saat dialog dibuka (impeccable harden, 4 Des 2026).
+  // Daftar kontrak di dialog Tandai selesai massal, dibekukan saat dialog dibuka (4 Des 2026).
   // Dulu dihitung ulang setiap render, jadi judul, daftar, dan tombol mengecil selama diproses
   // (sampai "Tandai 0 kontrak selesai?"). null = dialog tertutup.
   const [daftarSelesai, setDaftarSelesai] = useState<{ kontrak: DataKontrak[]; dilewati: number } | null>(null)
@@ -90,7 +90,7 @@ function Kontrak() {
   const filter = bacaFilter(parameter.get('status'))
   const kataKunci = parameter.get('q') ?? ''
   // Isi kotak cari disimpan di state sendiri, alamat diperbarui 250 ms setelah berhenti mengetik
-  // (impeccable harden, 24 Nov 2026). Dulu kotak diikat langsung ke alamat yang diperbarui sedikit terlambat,
+  // (24 Nov 2026). Dulu kotak diikat langsung ke alamat yang diperbarui sedikit terlambat,
   // sehingga huruf yang diketik cepat tertimpa: "contoh" menjadi "ch".
   const [teksCari, setTeksCari] = useState(kataKunci)
   const [kataKunciLalu, setKataKunciLalu] = useState(kataKunci)
@@ -110,7 +110,7 @@ function Kontrak() {
   // Filter tambahan (24 Nov 2026): adendum, tanggal berakhir (termasuk ?bulan= dari Beranda), nilai, riwayat adendum, BAST.
   const filterTambahan = bacaFilterKontrak(parameter)
   const chipAktif = chipFilterAktif(filterTambahan)
-  // Fokus setelah chip "Filter aktif" dihapus (impeccable harden, 24 Nov 2026): tanpa ini chip yang difokus
+  // Fokus setelah chip "Filter aktif" dihapus (24 Nov 2026): tanpa ini chip yang difokus
   // hilang dan fokus jatuh ke awal halaman. Nilainya urutan chip yang dihapus; null = tidak ada yang perlu dipindah.
   const barisChip = useRef<HTMLDivElement>(null)
   const fokusSetelahHapus = useRef<number | null>(null)
@@ -237,7 +237,7 @@ function Kontrak() {
   }, [chipAktif.length])
 
   // Ringkasan jumlah untuk pembaca layar, dibacakan setelah pengguna berhenti mengetik,
-  // bukan setiap huruf (impeccable harden, 24 Nov 2026).
+  // bukan setiap huruf (24 Nov 2026).
   const ringkasan = `${hasil.length} kontrak${kataKunci ? ` untuk “${kataKunci}”` : ''}`
   const [ringkasanDibacakan, setRingkasanDibacakan] = useState(ringkasan)
   useEffect(() => {
@@ -431,7 +431,7 @@ function Kontrak() {
             {ringkasanDibacakan}
           </span>
           {/* Bilah tindakan massal menggantikan kepala panel selama ada kontrak yang dicentang, HANYA mulai 1024px
-              (impeccable adapt, 4 Des 2026): kotak centang hanya ada di tabel. Dulu bilah ikut tampil di daftar HP
+              (4 Des 2026): kotak centang hanya ada di tabel. Dulu bilah ikut tampil di daftar HP
               (misalnya jendela dipersempit atau di-zoom setelah mencentang), tanpa cara melihat kontrak mana yang dipilih.
               Pilihan tetap diingat dan bilah muncul lagi saat layar kembali lebar. */}
           {terpilih.length > 0 && (
@@ -501,7 +501,7 @@ function Kontrak() {
                           className={`py-1 font-semibold ${k.kelas ?? 'px-4'} ${k.hanyaXl ? 'hidden xl:table-cell' : ''}`}
                         >
                           {k.urut ? (
-                            // Tinggi 44px (impeccable polish, 4 Des 2026; dulu 32px). Jarak atas-bawah sel dikecilkan ke py-1
+                            // Tinggi 44px (4 Des 2026; dulu 32px). Jarak atas-bawah sel dikecilkan ke py-1
                             // supaya kepala tabel tidak bertambah tinggi (sama dengan kotak centang di kolom pertama).
                             <button
                               type="button"
@@ -571,7 +571,7 @@ function Kontrak() {
               ikon="cari"
               judul="Tidak ada kontrak yang cocok"
               // Pesan dan tombol mengikuti penyebab hasil kosong: kata kunci, filter, atau keduanya
-              // (impeccable clarify, 25 Nov 2026). Dulu selalu "Coba kata kunci lain", juga saat tidak ada kata kunci.
+              // (25 Nov 2026). Dulu selalu "Coba kata kunci lain", juga saat tidak ada kata kunci.
               pesan={
                 kataKunci && !adaFilterLain
                   ? 'Coba kata kunci lain, misalnya sebagian nama penyedia atau nomor PKS.'

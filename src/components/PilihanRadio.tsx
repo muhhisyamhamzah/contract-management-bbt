@@ -1,5 +1,5 @@
-// Pilihan pendek (2–6 pilihan) yang semuanya langsung terlihat, sebagai ganti dropdown (impeccable polish,
-// 1 Des 2026). Daftar dropdown bawaan macOS/Windows abu-abu dan tidak bisa diberi gaya, dan untuk pilihan sedikit
+// Pilihan pendek (2–6 pilihan) yang semuanya langsung terlihat, sebagai ganti dropdown (1 Des 2026).
+// Daftar dropdown bawaan macOS/Windows abu-abu dan tidak bisa diberi gaya, dan untuk pilihan sedikit
 // pengguna tetap harus membuka menu dulu untuk tahu isinya. Gayanya sama dengan PilihanPerpanjangan (form ubah
 // kontrak): kartu bergaris, radio bawaan browser berwarna aksi, dan latar biru muda untuk yang dipilih.
 // Radio bawaan dipakai supaya panah kiri/kanan, Spasi, dan pembaca layar bekerja seperti biasa.
@@ -28,7 +28,7 @@ function PilihanRadio<T extends string>({ judul, pilihan, nilai, onUbah, wajib =
   const id = useId()
   const idPetunjuk = petunjuk ? `${id}-petunjuk` : undefined
   return (
-    // role radiogroup: aria-required hanya dibacakan pada grup radio, bukan pada fieldset biasa (impeccable harden).
+    // role radiogroup: aria-required hanya dibacakan pada grup radio, bukan pada fieldset biasa.
     <fieldset
       role="radiogroup"
       aria-describedby={idPetunjuk}

@@ -1,4 +1,4 @@
-// Pilihan dokumen kontrak di Detail (impeccable polish, 1 Des 2026). Tetap berbentuk dropdown bernomor dari dokumen
+// Pilihan dokumen kontrak di Detail (1 Des 2026). Tetap berbentuk dropdown bernomor dari dokumen
 // paling lama (keputusan Hisyam 18 Nov 2026), tapi tidak lagi memakai <select>: daftar bawaan macOS/Windows besar,
 // abu-abu, dan tidak bisa diberi gaya. Polanya disclosure seperti MenuDropdown (tombol + daftar tombol biasa), jadi
 // Tab, Enter, dan pembaca layar bekerja seperti biasa. Tambahan: panah atas/bawah, Home, dan End berpindah pilihan;
@@ -81,7 +81,7 @@ function PilihDokumen({ pilihan, terpilihId, onPilih }: Props) {
           {terpilih.nomor}
         </span>
         <span id={`${id}-isi`} className="min-w-0 flex-1">
-          {/* Kotak nomor hanya visual; urutan dibacakan lewat teks ini (impeccable harden, 1 Des 2026). */}
+          {/* Kotak nomor hanya visual; urutan dibacakan lewat teks ini (1 Des 2026). */}
           <span className="sr-only">
             Dokumen {terpilih.nomor} dari {pilihan.length}:{' '}
           </span>

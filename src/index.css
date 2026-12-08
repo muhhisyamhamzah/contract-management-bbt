@@ -95,9 +95,9 @@
     /* Referensi memakai jarak baris bawaan browser, bukan 1.5 bawaan Tailwind. */
     line-height: normal;
     /* Teks panjang tanpa spasi dari pengguna (nama file, nomor PKS, alamat web di ketentuan) dipatah kalau tidak
-       muat, supaya halaman tidak melebar ke samping (impeccable harden, 19 Nov 2026: nama file panjang di riwayat
+       muat, supaya halaman tidak melebar ke samping (19 Nov 2026: nama file panjang di riwayat
        membuat Detail di HP melebar sampai 1014px).
-       break-word, BUKAN anywhere (impeccable polish): anywhere ikut memperkecil lebar minimum elemen, sehingga pil
+       break-word, BUKAN anywhere: anywhere ikut memperkecil lebar minimum elemen, sehingga pil
        dan sel tabel menyempit dan memotong kata biasa ("Nonak-tif", "adendu-m"). break-word hanya mematah kata
        yang memang tidak muat di barisnya. */
     overflow-wrap: break-word;
