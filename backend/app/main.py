@@ -11,11 +11,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import pengaturan
 from app.batas_ukuran import BatasUkuranPermintaan
+from app.catatan_log import atur_log
 from app.galat import pasang_penangan
 from app.jadwal_pengingat import putaran
 from app.kompresi import KompresiJson
 from app.routers import akun, auth, dokumen, kontrak, notifikasi, push, riwayat
 
+atur_log()
 
 
 @asynccontextmanager

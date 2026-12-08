@@ -135,3 +135,32 @@ def test_hidup_memulai_lalu_menghentikan_jadwal(monkeypatch):
     with TestClient(utama.app):
         pass
     assert status == {"jam": PUKUL, "dihentikan": True}
+
+
+# --- Log pengingat terlihat di journalctl (temuan cek server 8 Des 2026) ---
+# Tanpa pengaturan log, Python membuang pesan tingkat INFO: baris "Pengingat <tanggal>: …" dan email mode log tidak
+# pernah muncul di `journalctl -u kontrak`. Dijalankan di proses terpisah supaya pengaturan log pytest tidak ikut.
+SKRIP_LOG = """
+import logging
+import app.main, app.main  # impor dua kali: handler tidak boleh dobel
+logging.getLogger("jadwal_pengingat").info("PENGINGAT-UJI")
+logging.getLogger("app.kirim_email").info("EMAIL-UJI")
+logging.getLogger("galat").info("GALAT-UJI")
+logging.getLogger("httpx").info("PIHAK-KETIGA-UJI")
+"""
+
+
+def test_log_info_aplikasi_muncul_tapi_pihak_ketiga_tidak():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    hasil = subprocess.run(
+        [sys.executable, "-c", SKRIP_LOG], capture_output=True, text=True, timeout=60,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    keluaran = hasil.stdout + hasil.stderr
+    assert hasil.returncode == 0, keluaran
+    for teks in ("PENGINGAT-UJI", "EMAIL-UJI", "GALAT-UJI"):
+        assert keluaran.count(teks) == 1, (teks, keluaran)
+    assert "PIHAK-KETIGA-UJI" not in keluaran
