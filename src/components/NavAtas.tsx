@@ -68,7 +68,7 @@ function NavAtas() {
   const [bukaDi, setBukaDi] = useState<string | null>(null)
   const terbuka = bukaDi === pathname
   const tutup = () => setBukaDi(null)
-  const pil = useRef<HTMLElement>(null)
+  const panelMenu = useRef<HTMLDivElement>(null)
   const tombolMenu = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -78,8 +78,10 @@ function NavAtas() {
       setBukaDi(null)
       tombolMenu.current?.focus()
     }
+    // Menutup juga saat lonceng atau logo diketuk, supaya panel notifikasi tidak menumpuk di atas menu.
     const klikLuar = (e: PointerEvent) => {
-      if (!pil.current?.contains(e.target as Node)) setBukaDi(null)
+      const sasaran = e.target as Node
+      if (!panelMenu.current?.contains(sasaran) && !tombolMenu.current?.contains(sasaran)) setBukaDi(null)
     }
     document.addEventListener('keydown', tekanTombol)
     document.addEventListener('pointerdown', klikLuar)
@@ -117,7 +119,6 @@ function NavAtas() {
 
   return (
     <nav
-      ref={pil}
       aria-label="Navigasi utama"
       className="relative z-20 rounded-[20px] border border-garis bg-white py-2 pr-1.5 pl-3 shadow-pil md:rounded-[22px] md:pr-2 md:pl-5"
     >
@@ -182,7 +183,7 @@ function NavAtas() {
 
       {/* HP: panel menu burger di dalam pil */}
       {terbuka && (
-        <div id="menu-hp" className="mt-1.5 flex flex-col gap-1 border-t border-garis-lembut pt-2 pb-1 md:hidden">
+        <div ref={panelMenu} id="menu-hp" className="mt-1.5 flex flex-col gap-1 border-t border-garis-lembut pt-2 pb-1 md:hidden">
           {daftarMenu(true)}
           {!halamanForm(pathname) && (
             <Link to="/tambah" onClick={tutup} className={`${KELAS_TOMBOL_UTAMA} mt-1.5 w-full`}>
