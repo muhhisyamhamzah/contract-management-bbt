@@ -53,7 +53,7 @@ class Akun(Base):
     nama: Mapped[str] = mapped_column(String(200))
     jabatan: Mapped[str] = mapped_column(String(200), server_default=KOSONG)
     email: Mapped[str] = mapped_column(String(254))
-    # Kosong = pengingat dikirim ke email kantor.
+    # Diisi = pengingat dikirim ke email kantor dan ke sini. Kosong = hanya email kantor.
     email_notifikasi: Mapped[str | None] = mapped_column(String(254))
     peran: Mapped[str] = mapped_column(String(20), server_default=text("'pengguna'"))
     aktif: Mapped[bool] = mapped_column(Boolean, server_default=true())

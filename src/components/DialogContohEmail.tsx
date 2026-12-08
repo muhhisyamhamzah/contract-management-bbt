@@ -1,5 +1,5 @@
 // Dialog "Contoh email pengingat" (halaman Profil, 21 Nov 2026): menguji isi pengingat sebelum backend ada.
-// Menampilkan email yang akan diterima akun ini: tujuan (email pengingat atau email kantor), subjek, dan daftar
+// Menampilkan email yang akan diterima akun ini: tujuan (email kantor, ditambah email pengingat kalau diisi), subjek, dan daftar
 // kontrak yang sama dengan isi lonceng. Purwarupa TIDAK mengirim email; pengiriman dibuat di backend (SMTP).
 
 import DialogKonfirmasi from './DialogKonfirmasi'

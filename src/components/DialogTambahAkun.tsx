@@ -145,7 +145,7 @@ function DialogTambahAkun({ terbuka, onBatal, onSimpan }: Props) {
         <IsianForm
           id="akun-email-pengingat"
           label="Email pengingat (Gmail pribadi)"
-          petunjuk="Pengingat kontrak dikirim otomatis ke email ini, tanpa perlu izin. Kosongkan kalau cukup ke email kantor."
+          petunjuk="Pengingat kontrak dikirim ke email kantor dan juga ke email ini, tanpa perlu izin. Kosongkan kalau cukup ke email kantor."
           galat={galat.emailNotifikasi}
         >
           {(props) => (

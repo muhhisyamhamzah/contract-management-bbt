@@ -45,7 +45,7 @@ function BarisAkun({ akun, diriSendiri, mengaktifkan = false, onResetSandi, onUb
           <span className="flex items-start gap-1.5 text-[13px] text-teks-lembut">
             <Ikon nama="email" ukuran={14} className="mt-0.5 flex-none" />
             <span className="break-all">
-              Pengingat ke {akun.emailNotifikasi ? alamatPengingat(akun) : 'email kantor'}
+              Pengingat ke {alamatPengingat(akun)}
             </span>
           </span>
         )}

@@ -99,7 +99,7 @@ function Profil() {
                 <span className="min-w-0">{alamatPengingat(pengguna)}</span>
               </p>
               <p className="m-0 mt-1 text-[13px] text-teks-lembut">
-                {emailPribadi ? 'Email pribadi. Masuk tetap dengan email kantor.' : 'Email kantor. Isi email pribadi lewat Ubah.'}
+                {emailPribadi ? 'Email kantor dan email pribadi. Masuk tetap dengan email kantor.' : 'Email kantor. Isi email pribadi lewat Ubah.'}
               </p>
               <button type="button" onClick={() => setContohEmail(true)} className={`${KELAS_TOMBOL_KEDUA} mt-4 w-full`}>
                 <Ikon nama="email" ukuran={16} />

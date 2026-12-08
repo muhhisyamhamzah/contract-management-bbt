@@ -67,6 +67,14 @@ def _lepas(db: Session, ids) -> None:
     db.commit()
 
 
+def alamat_email(akun: Akun) -> list[str]:
+    """Email kantor, ditambah email pribadi kalau diisi dan berbeda."""
+    pribadi = (akun.email_notifikasi or "").strip()
+    if pribadi and pribadi.lower() != akun.email.lower():
+        return [akun.email, pribadi]
+    return [akun.email]
+
+
 def jalankan(
     db: Session,
     hari_ini: date,
@@ -89,13 +97,21 @@ def jalankan(
             log.info("EMAIL=log: email pengingat untuk akun %s tidak dikirim dan tidak dicatat.", akun.id)
         baru = _klaim(db, akun.id, pengingat, "email") if email_aktif else {}
         if baru:
-            try:
-                kirim_email(akun.email_notifikasi or akun.email, *susun_email(akun.nama, lonceng))
-                lap.email += 1
-            except GagalKirim as e:
-                log.warning("%s Dicoba lagi besok.", e)
+            # Email kantor, lalu email pribadi kalau diisi (Hisyam 8 Des 2026: kedua alamat sekaligus).
+            # Klaim hanya dilepas kalau semua alamat gagal; kalau tidak, alamat yang sudah menerima akan dikirimi lagi.
+            subjek, isi = susun_email(akun.nama, lonceng)
+            terkirim = 0
+            for ke in alamat_email(akun):
+                try:
+                    kirim_email(ke, subjek, isi)
+                    terkirim += 1
+                except GagalKirim as e:
+                    log.warning("%s", e)
+                    lap.gagal += 1
+            lap.email += terkirim
+            if not terkirim:
+                log.warning("Email pengingat akun %s gagal semua. Dicoba lagi besok.", akun.id)
                 _lepas(db, baru)
-                lap.gagal += 1
 
         # Web Push.
         langganan = db.scalars(select(LanggananPush).where(LanggananPush.akun_id == akun.id)).all()

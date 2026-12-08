@@ -1,6 +1,6 @@
 // Dialog "Email pengingat": mengatur email pribadi (misalnya Gmail) yang menerima pengingat kontrak
 // (permintaan atasan, 20 Nov 2026). Dibuka dari halaman Profil (akun sendiri) atau dari halaman Admin (akun siapa pun).
-// Kosong berarti pengingat dikirim ke email kantor. Tidak perlu izin: langsung aktif setelah disimpan.
+// Diisi: pengingat dikirim ke email kantor dan email ini. Kosong: hanya ke email kantor. Tidak perlu izin: langsung aktif setelah disimpan.
 // Disimpan lewat PUT /api/akun/{id}/email-notifikasi (fase 5); dialog tetap terbuka kalau server menolak.
 
 import { useState } from 'react'
@@ -62,7 +62,7 @@ function IsiDialog({ akun, diriSendiri, onTutup }: { akun: Akun; diriSendiri: bo
       judul="Email pengingat"
       pesan={
         <>
-          Pengingat kontrak (3, 2, dan 1 bulan sebelum habis) dikirim otomatis ke email ini, tanpa perlu izin.
+          Pengingat kontrak (3, 2, dan 1 bulan sebelum habis) dikirim otomatis ke email kantor dan ke email ini, tanpa perlu izin.
           {diriSendiri ? ' Anda' : ` ${akun.nama}`} tetap masuk ke website dengan email kantor <strong className="break-words">{akun.email}</strong>.
         </>
       }

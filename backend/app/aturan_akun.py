@@ -29,7 +29,7 @@ def email_sah(teks: str) -> bool:
 
 
 def cek_email_notifikasi(teks: str, email_kantor: str) -> str:
-    """Pesan kesalahan email pengingat, atau "" kalau sah. Kosong boleh (= email kantor)."""
+    """Pesan kesalahan email pengingat, atau "" kalau sah. Kosong boleh (= hanya email kantor)."""
     isi = teks.strip()
     if not isi:
         return ""

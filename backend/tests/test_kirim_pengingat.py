@@ -75,11 +75,39 @@ def test_belum_ada_tahap_tidak_mengirim(db, buat_akun, kotak):
     assert _jalan(db, kotak).email == 0 and kotak.email == []
 
 
-def test_email_ke_email_notifikasi_kalau_ada(db, buat_akun, kotak):
+def test_email_ke_kantor_dan_pribadi_kalau_pribadi_diisi(db, buat_akun, kotak):
+    # Hisyam 8 Des 2026: pengingat ke kedua alamat sekaligus, bukan hanya email pribadi.
     buat_akun(email="wahyu@contoh.id", email_notifikasi="wahyu.pribadi@contoh.id")
     simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
+    assert _jalan(db, kotak).email == 2
+    assert [ke for ke, _, _ in kotak.email] == ["wahyu@contoh.id", "wahyu.pribadi@contoh.id"]
+    assert _jalan(db, kotak).email == 0  # hari yang sama: tidak dobel
+
+
+def test_email_pribadi_kosong_hanya_ke_kantor(db, buat_akun, kotak):
+    buat_akun(email="wahyu@contoh.id", email_notifikasi=None)
+    simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
     _jalan(db, kotak)
-    assert [ke for ke, _, _ in kotak.email] == ["wahyu.pribadi@contoh.id"]
+    assert [ke for ke, _, _ in kotak.email] == ["wahyu@contoh.id"]
+
+
+def test_satu_alamat_gagal_yang_lain_tetap_terkirim_dan_tidak_diulang(db, buat_akun, kotak):
+    # Kalau klaim dilepas, besok alamat yang sudah menerima akan mendapat email yang sama lagi.
+    buat_akun(email="wahyu@contoh.id", email_notifikasi="wahyu.pribadi@contoh.id")
+    simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
+    asli = kotak.kirim_email
+
+    def gagal_ke_pribadi(ke, subjek, isi):
+        if ke == "wahyu.pribadi@contoh.id":
+            raise GagalKirim("kotak masuk penuh")
+        asli(ke, subjek, isi)
+
+    kotak.kirim_email = gagal_ke_pribadi
+    lap = _jalan(db, kotak)
+    assert (lap.email, lap.gagal) == (1, 1)
+    assert [t.kanal for t in db.scalars(select(PengingatTerkirim))] == ["email"]
+    kotak.kirim_email = asli
+    assert _jalan(db, kotak, date(2026, 11, 21)).email == 0
 
 
 def test_kontrak_selesai_tidak_diingatkan(db, buat_akun, kotak):
