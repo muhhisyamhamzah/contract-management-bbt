@@ -148,3 +148,33 @@ def test_backup_tanpa_sudo_dan_tidak_terbaca_user_lain():
     s = baca("update-server.sh")
     assert "sudo -u postgres" not in s
     assert s.index("umask 077") < s.index("pg_dump -Fc contract_management_bbt")
+
+
+def test_deploy_menyimpan_aset_versi_sebelumnya_7_hari(tmp_path):
+    # Tab yang dibuka sebelum deploy meminta file halaman lama ("Importing a module script failed", 8 Des 2026).
+    # File aset lama ikut disalin ke versi baru (tanpa menimpa) dan baru dibuang setelah 7 hari.
+    s = (ROOT / "deploy.sh").read_text(encoding="utf-8")
+    salin = s.index("cp -Rpn /srv/kontrak/web/assets/. /tmp/kontrak-web-baru/assets/")
+    buang = s.index("find /tmp/kontrak-web-baru/assets -type f -mtime +7 -delete")
+    tukar = s.index("mv /tmp/kontrak-web-baru /srv/kontrak/web")
+    assert s.index("scp -r -q dist") < salin < buang < tukar
+
+
+def test_salin_aset_lama_tidak_menimpa_dan_membuang_yang_lama(tmp_path):
+    # Perintah yang sama dijalankan di folder tiruan: file baru menang, file lama < 7 hari ikut, > 7 hari dibuang.
+    lama, baru = tmp_path / "web" / "assets", tmp_path / "baru" / "assets"
+    lama.mkdir(parents=True)
+    baru.mkdir(parents=True)
+    (lama / "index-LAMA.js").write_text("lama")
+    (lama / "bersama.css").write_text("versi lama")
+    (lama / "usang.js").write_text("usang")
+    subprocess.run(["touch", "-t", "202601010000", str(lama / "usang.js")], check=True)
+    (baru / "index-BARU.js").write_text("baru")
+    (baru / "bersama.css").write_text("versi baru")
+    perintah = (
+        f"cp -Rpn {lama}/. {baru}/ 2>/dev/null || true; "
+        f"find {baru} -type f -mtime +7 -delete"
+    )
+    subprocess.run(["bash", "-c", perintah], check=True)
+    assert sorted(p.name for p in baru.iterdir()) == ["bersama.css", "index-BARU.js", "index-LAMA.js"]
+    assert (baru / "bersama.css").read_text() == "versi baru"

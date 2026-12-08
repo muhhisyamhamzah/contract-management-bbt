@@ -78,6 +78,10 @@ ssh -t "$SERVER" "cd /srv/kontrak/app && LAMA=\$(git rev-parse HEAD) && git pull
 langkah '6/6 Kirim frontend ke server'
 ssh "$SERVER" 'rm -rf /tmp/kontrak-web-baru' || gagal 'Tidak bisa menghubungi server. Frontend lama masih utuh.'
 scp -r -q dist "$SERVER:/tmp/kontrak-web-baru" || gagal 'Mengirim frontend gagal. Versi lama di server masih utuh.'
+# Tab yang dibuka sebelum deploy masih meminta file halaman lama ("Importing a module script failed", 8 Des 2026).
+# File aset lama ikut disalin tanpa menimpa yang baru, dan baru dibuang setelah 7 hari.
+ssh "$SERVER" 'cp -Rpn /srv/kontrak/web/assets/. /tmp/kontrak-web-baru/assets/ 2>/dev/null || true; find /tmp/kontrak-web-baru/assets -type f -mtime +7 -delete' \
+  || gagal 'Menyalin file aset lama gagal. Versi lama di server masih utuh.'
 ssh "$SERVER" 'rm -rf /srv/kontrak/web-lama && mv /srv/kontrak/web /srv/kontrak/web-lama && mv /tmp/kontrak-web-baru /srv/kontrak/web' \
   || gagal 'Memasang frontend gagal. Cek /srv/kontrak/web dan /srv/kontrak/web-lama di server.'
 
