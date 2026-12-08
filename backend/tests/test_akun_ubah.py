@@ -33,6 +33,15 @@ def test_reset_sandi_membatalkan_sesi_lama(klien, token_admin, token_wahyu, db):
     assert r.json()["sandiSementara"] not in c.rincian
 
 
+def test_reset_sandi_membuka_akun_yang_terkunci(klien, token_admin):
+    id_ = _wahyu_id(klien, token_admin)
+    for _ in range(5):
+        klien.post("/api/auth/masuk", json={"email": "wahyu.contoh@bbt.go.id", "sandi": "salah-contoh"})
+    sandi = klien.post(f"/api/akun/{id_}/reset-sandi", headers=token_admin).json()["sandiSementara"]
+    masuk = klien.post("/api/auth/masuk", json={"email": "wahyu.contoh@bbt.go.id", "sandi": sandi})
+    assert masuk.status_code == 200, masuk.text
+
+
 def test_nonaktifkan_wajib_alasan_dari_daftar(klien, token_admin, token_wahyu):
     r = _nonaktifkan(klien, token_admin, _wahyu_id(klien, token_admin), alasan="Bosan")
     assert r.status_code == 422 and r.json()["kolom"]["alasan"] == "Pilih alasan dari daftar."

@@ -1,12 +1,12 @@
 """
 Batas percobaan masuk (sama dengan masuk() di src/components/PenyediaData.tsx):
 5 kali salah sandi berturut-turut -> akun dikunci LAMA_KUNCI_DETIK. Setelah kunci habis, ada 5 percobaan lagi.
-Hitungan dimulai ulang setelah masuk berhasil.
+Hitungan dimulai ulang setelah masuk berhasil, atau setelah admin mereset kata sandinya (buka_kunci).
 """
 from datetime import datetime, timedelta
 from math import ceil
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import pengaturan
@@ -54,3 +54,9 @@ def catat_gagal(db: Session, akun: Akun, sekarang: datetime) -> int | None:
 def catat_berhasil(db: Session, akun: Akun, sekarang: datetime) -> None:
     """Mencatat masuk berhasil (hitungan gagal mulai dari nol lagi). Tidak meng-commit."""
     db.add(PercobaanMasuk(akun_id=akun.id, waktu=sekarang, berhasil=True))
+
+
+def buka_kunci(db: Session, akun: Akun) -> None:
+    """Menghapus catatan gagal masuk akun ini, jadi kunci langsung terbuka dan hitungan mulai dari nol.
+    Dipakai saat admin mereset kata sandi: pengguna tidak perlu menunggu kunci habis. Tidak meng-commit."""
+    db.execute(delete(PercobaanMasuk).where(PercobaanMasuk.akun_id == akun.id, ~PercobaanMasuk.berhasil))

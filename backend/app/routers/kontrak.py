@@ -68,8 +68,19 @@ def _galat_nomor_dipakai(nama_lain: str) -> GalatApi:
     return GalatApi(409, "NOMOR_PKS_DIPAKAI", pesan, kolom={"nomorPks": pesan})
 
 
+def kunci_nomor(nomor_pks: str) -> str:
+    """Bentuk pembanding nomor PKS: tanpa spasi, huruf kecil. Sama dengan kunciNomor di src/lib/formKontrak.ts,
+    jadi "003/BBT/PKS/2026" dan " 003/bbt/pks/2026 " dianggap nomor yang sama."""
+    return "".join(nomor_pks.split()).lower()
+
+
+def _kunci_nomor_sql():
+    """kunci_nomor di sisi database. Ekspresi yang sama dipakai indeks unik uq_kontrak_nomor_pks_kunci (migrasi 0004)."""
+    return func.lower(func.regexp_replace(Kontrak.nomor_pks, r"\s+", "", "g"))
+
+
 def cek_nomor_unik(db: Session, nomor_pks: str, kecuali_id: int | None) -> None:
-    q = select(Kontrak.nama).where(Kontrak.nomor_pks == nomor_pks)
+    q = select(Kontrak.nama).where(_kunci_nomor_sql() == kunci_nomor(nomor_pks))
     if kecuali_id is not None:
         q = q.where(Kontrak.id != kecuali_id)
     lain = db.scalars(q).first()
@@ -80,7 +91,7 @@ def cek_nomor_unik(db: Session, nomor_pks: str, kecuali_id: int | None) -> None:
 def galat_integritas(db: Session, e: IntegrityError, nomor_pks: str) -> Exception:
     """Nomor PKS bentrok karena dua orang menyimpan bersamaan: jadikan 409 yang sama dengan pengecekan biasa."""
     if "uq_kontrak_nomor_pks" in str(e.orig):
-        lain = db.scalars(select(Kontrak.nama).where(Kontrak.nomor_pks == nomor_pks)).first()
+        lain = db.scalars(select(Kontrak.nama).where(_kunci_nomor_sql() == kunci_nomor(nomor_pks))).first()
         return _galat_nomor_dipakai(lain or "lain")
     return e
 
@@ -129,10 +140,65 @@ def nilai_ubahan(db: Session, k: Kontrak, isi: IsianUbahKontrak) -> dict:
     )
     if galat:
         raise galat_isian(galat)
-    if gabung["nomor_pks"] != k.nomor_pks:
+    if kunci_nomor(gabung["nomor_pks"]) != kunci_nomor(k.nomor_pks):
         cek_nomor_unik(db, gabung["nomor_pks"], k.id)
     # Hanya yang benar-benar berbeda.
     return {a: v for a, v in baru.items() if getattr(k, a) != v}
+
+
+_LABEL_PERPANJANGAN = {
+    "belum": "Belum diproses",
+    "proses": "Sedang diproses",
+    "diperpanjang": "Sudah diperpanjang",
+    "tidak": "Tidak diperpanjang",
+}
+
+# Urutan dan sebutan kolom di riwayat, sama dengan label form ubah.
+_SEBUTAN_KOLOM = {
+    "perpanjangan": "status adendum",
+    "nama": "nama",
+    "penyedia": "penyedia",
+    "nomor_pks": "nomor PKS",
+    "tanggal_pks": "tanggal PKS",
+    "tanggal_mulai": "awal kontrak",
+    "tanggal_berakhir": "akhir kontrak",
+    "nilai": "nilai",
+}
+
+_SEBUTAN_KETENTUAN = {
+    "ketentuan_pengakhiran": "Pengakhiran kontrak",
+    "ketentuan_denda": "Denda",
+    "ketentuan_jaminan": "Jaminan kontrak",
+    "ketentuan_keterangan": "Keterangan",
+}
+
+
+def _tampil_nilai(atribut: str, nilai) -> str:
+    if atribut == "nilai":
+        return format_rupiah(nilai)
+    if atribut == "perpanjangan":
+        return _LABEL_PERPANJANGAN.get(nilai, nilai)
+    if isinstance(nilai, date):
+        return format_tanggal_singkat(nilai)
+    return f'"{nilai}"'
+
+
+def rincian_ubah(k: Kontrak, ubahan: dict) -> str:
+    """Kalimat riwayat untuk ubah kontrak, dipanggil SEBELUM ubahan dipasang ke k (supaya nilai lama terbaca).
+
+    Contoh: Mengubah kontrak "A": nilai Rp 150.000.000 menjadi Rp 200.000.000, status adendum Belum diproses
+    menjadi Sedang diproses, ketentuan kontrak (Denda). Isi ketentuan bisa panjang, jadi hanya nama bagiannya.
+    """
+    bagian = [
+        f"{sebutan} {_tampil_nilai(a, getattr(k, a))} menjadi {_tampil_nilai(a, ubahan[a])}"
+        for a, sebutan in _SEBUTAN_KOLOM.items()
+        if a in ubahan
+    ]
+    ketentuan = [sebutan for a, sebutan in _SEBUTAN_KETENTUAN.items() if a in ubahan]
+    if ketentuan:
+        bagian.append(f"ketentuan kontrak ({', '.join(ketentuan)})")
+    nama = ubahan.get("nama", k.nama)
+    return f'Mengubah kontrak "{nama}": {", ".join(bagian)}' if bagian else f'Mengubah kontrak "{nama}"'
 
 
 def simpan_dokumen_baru(
@@ -238,10 +304,11 @@ def ubah(id: int, isi: IsianUbahKontrak, db: Session = Depends(ambil_db), akun: 
     if not ubahan:
         db.rollback()
         return ke_kontrak(k)
+    rincian = rincian_ubah(k, ubahan)
     for atribut, nilai in ubahan.items():
         setattr(k, atribut, nilai)
     naikkan_revisi(k)
-    catat_riwayat(db, akun, "ubah", f'Mengubah kontrak "{k.nama}"', k.id)
+    catat_riwayat(db, akun, "ubah", rincian, k.id)
     try:
         db.commit()
     except IntegrityError as e:
@@ -270,12 +337,16 @@ def ganti_pks(
     try:
         # Versi yang sedang berlaku menyimpan datanya dulu, baru data kontrak diganti.
         simpan_versi_berlaku(k)
+        rincian = rincian_ubah(k, ubahan)
         for atribut, nilai in ubahan.items():
             setattr(k, atribut, nilai)
         d, kunci = simpan_dokumen_baru(db, k, masuk, "PKS utama", akun)
         d.versi = ambil_versi(k)
         naikkan_revisi(k)
-        catat_riwayat(db, akun, "ubah", f'Mengubah kontrak "{k.nama}" dan mengganti file PKS dengan {masuk.nama}', k.id)
+        teks = f"{rincian}. Mengganti file PKS dengan {masuk.nama}" if ubahan else (
+            f'Mengganti file PKS "{k.nama}" dengan {masuk.nama}'
+        )
+        catat_riwayat(db, akun, "ubah", teks, k.id)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -407,6 +478,13 @@ def catat_adendum(
     with dijaga(akun.id, kunci_ulang):
         k = ambil_kontrak_atau_404(db, id, kunci=True)
         cek_revisi(k, isi.revisi)
+        if k.ditandai_selesai:
+            # Kontrak selesai sudah ditutup: buka kembali dulu dari Detail kalau memang diperpanjang.
+            raise GalatApi(
+                409,
+                "SUDAH_SELESAI",
+                "Kontrak ini sudah ditandai selesai. Buka kembali kontraknya dulu sebelum mencatat adendum.",
+            )
         galat: dict[str, str] = {}
         # Urutan versi mengikuti tanggal dokumen, jadi adendum tidak boleh bertanggal sebelum versi terakhir.
         terakhir = max((d.tanggal for d in k.dokumen if d.jenis in JENIS_BERVERSI), default=None)

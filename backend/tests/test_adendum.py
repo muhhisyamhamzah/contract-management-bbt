@@ -53,6 +53,15 @@ def test_adendum_nilai_sama_tanpa_kalimat_nilai(klien, token_wahyu, db, folder_b
     assert _rincian_terakhir(db).rincian.endswith("akhir kontrak 31 Jan 2027 menjadi 31 Des 2027")
 
 
+def test_adendum_kontrak_selesai_409_tanpa_berkas(klien, token_wahyu, folder_berkas):
+    k = buat_kontrak(klien, token_wahyu)
+    s = klien.post(f"/api/kontrak/{k['id']}/selesai", json={"keterangan": "Contoh"}, headers=token_wahyu)
+    assert s.status_code == 200
+    r = _adendum(klien, token_wahyu, k["id"], data={**DATA, "revisi": s.json()["revisi"]})
+    assert r.status_code == 409 and r.json()["kode"] == "SUDAH_SELESAI"
+    assert len(isi_folder(folder_berkas)) == 1
+
+
 def test_adendum_kedua_bernomor_ke_2(klien, token_wahyu, db, folder_berkas):
     k = buat_kontrak(klien, token_wahyu)
     klien.post(

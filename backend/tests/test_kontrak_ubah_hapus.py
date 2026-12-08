@@ -1,9 +1,12 @@
 import json
+from datetime import date
 
 from sqlalchemy import select
 
 from tests.conftest import isi_folder
 from tests.pembantu_kontrak import ISIAN, buat_kontrak
+
+from app.format import format_tanggal_singkat
 
 
 def _riwayat(db):
@@ -30,7 +33,23 @@ def test_patch_mengubah_field_yang_dikirim_saja(klien, token_wahyu, db, folder_b
     b = r.json()
     assert b["nilai"] == 200000000 and b["perpanjangan"] == "proses" and b["nama"] == ISIAN["nama"]
     assert b["revisi"] == 2
-    assert [(x.aksi, x.rincian) for x in _riwayat(db)][-1] == ("ubah", 'Mengubah kontrak "Jasa Contoh Kebersihan"')
+    assert [(x.aksi, x.rincian) for x in _riwayat(db)][-1] == (
+        "ubah",
+        'Mengubah kontrak "Jasa Contoh Kebersihan": status adendum Belum diproses menjadi Sedang diproses, '
+        "nilai Rp 150.000.000 menjadi Rp 200.000.000",
+    )
+
+
+def test_riwayat_ubah_menyebut_nama_lama_tanggal_dan_ketentuan(klien, token_wahyu, db, folder_berkas):
+    k = buat_kontrak(klien, token_wahyu)
+    ket = {"pengakhiran": "", "denda": "Contoh denda", "jaminan": "", "keterangan": "Contoh"}
+    isi = {"revisi": 1, "nama": "Jasa Contoh Baru", "tanggalBerakhir": "2027-12-31", "ketentuan": ket}
+    assert _patch(klien, token_wahyu, k["id"], isi).status_code == 200
+    assert _riwayat(db)[-1].rincian == (
+        'Mengubah kontrak "Jasa Contoh Baru": nama "Jasa Contoh Kebersihan" menjadi "Jasa Contoh Baru", '
+        f"akhir kontrak {format_tanggal_singkat(date.fromisoformat(k['tanggalBerakhir']))} menjadi 31 Des 2027, "
+        "ketentuan kontrak (Denda, Keterangan)"
+    )
 
 
 def test_patch_ketentuan_di_trim(klien, token_wahyu, folder_berkas):
@@ -113,7 +132,8 @@ def test_ganti_pks_menyimpan_versi_lama_dan_pks_baru_berversi(klien, token_wahyu
     assert baru["versi"]["nilai"] == 300000000
     assert len(isi_folder(folder_berkas)) == 2
     assert _riwayat(db)[-1].rincian == (
-        'Mengubah kontrak "Jasa Contoh Kebersihan" dan mengganti file PKS dengan PKS Pengganti Contoh.pdf'
+        'Mengubah kontrak "Jasa Contoh Kebersihan": nilai Rp 150.000.000 menjadi Rp 300.000.000. '
+        "Mengganti file PKS dengan PKS Pengganti Contoh.pdf"
     )
 
 

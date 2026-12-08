@@ -98,6 +98,30 @@ function CatatAdendum() {
     )
   }
 
+  // Kontrak yang sudah ditandai selesai tidak bisa dicatat adendumnya (server juga menolak, 409 SUDAH_SELESAI).
+  // Tombolnya sudah tidak ada di Detail; ini untuk alamat yang dibuka langsung atau dari tab lama.
+  if (kontrak.ditandaiSelesai) {
+    return (
+      <>
+        <KepalaHalaman judul="Catat adendum" />
+        <main id="konten" className={KELAS_WADAH}>
+          <div className={KELAS_KOTAK}>
+            <KeadaanKosong
+              ikon="centang"
+              judul="Kontrak ini sudah selesai"
+              pesan={`"${kontrak.nama}" sudah ditandai selesai. Kalau kontrak ternyata diperpanjang, buka kembali kontraknya di halaman detail, lalu catat adendum.`}
+              aksi={
+                <Link to={`/kontrak/${kontrak.id}`} className={KELAS_TOMBOL_KEDUA}>
+                  Ke detail kontrak
+                </Link>
+              }
+            />
+          </div>
+        </main>
+      </>
+    )
+  }
+
   const ke = kontrak.dokumen.filter((d) => d.jenis === 'Adendum').length + 1
 
   function periksa(data: IsianAdendum): Partial<Record<KolomAdendum, string>> {

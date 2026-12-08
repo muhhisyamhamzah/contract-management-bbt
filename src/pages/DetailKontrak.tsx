@@ -517,7 +517,6 @@ function DetailKontrak() {
           value={keteranganSelesai}
           onChange={(e) => setKeteranganSelesai(e.target.value)}
           rows={3}
-          placeholder="Contoh: Pekerjaan diterima lengkap, BAST sudah ditandatangani."
           className={`${KELAS_ISIAN} mt-1.5 py-2.5`}
         />
         {/* Tombol Tandai selesai mati sampai keterangan diisi; petunjuk ini menjelaskan kenapa (sama dengan dialog Nonaktifkan). */}

@@ -310,7 +310,6 @@ function FormKontrak() {
                   type="text"
                   value={data.nama}
                   onChange={(e) => ubah('nama', e.target.value)}
-                  placeholder="Contoh: Pemeliharaan jaringan kantor"
                   className={`${KELAS_ISIAN} h-12`}
                 />
               )}
@@ -341,7 +340,6 @@ function FormKontrak() {
                     type="text"
                     value={data.nomorPks}
                     onChange={(e) => ubah('nomorPks', e.target.value)}
-                    placeholder="Contoh: 045/BBT/PKS/2026"
                     className={`${KELAS_ISIAN} h-12`}
                   />
                 )}

@@ -19,6 +19,7 @@ from app.aturan_akun import (
     pastikan_admin_tersisa,
     tolak_akun_sendiri,
 )
+from app.batas_masuk import buka_kunci
 from app.config import ZONA
 from app.database import ambil_db
 from app.deps import akun_masuk, wajib_admin
@@ -101,11 +102,13 @@ def tambah(isi: IsianAkunBaru, db: Session = Depends(ambil_db), oleh: Akun = Dep
 
 @router.post("/{id}/reset-sandi", response_model=SandiSementara)
 def reset_sandi(id: int, db: Session = Depends(ambil_db), oleh: Akun = Depends(wajib_admin)):
-    """Kata sandi sementara baru. Token lama pemilik akun langsung tidak berlaku (sidik sandi berubah)."""
+    """Kata sandi sementara baru. Token lama pemilik akun langsung tidak berlaku (sidik sandi berubah).
+    Akun yang terkunci karena salah sandi ikut dibuka, supaya kata sandi sementara bisa langsung dipakai."""
     akun = cari_akun(db, id)
     tolak_akun_sendiri(oleh, akun)
     sandi = buat_sandi_sementara()
     akun.password_hash = acak_sandi(sandi)
+    buka_kunci(db, akun)
     catat_riwayat(db, oleh, "akun", f"Mereset kata sandi {akun.nama}")
     db.commit()
     return SandiSementara(sandi_sementara=sandi)

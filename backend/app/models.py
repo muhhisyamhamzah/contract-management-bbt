@@ -68,10 +68,16 @@ class Akun(Base):
     dibuat_pada: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=SEKARANG)
 
 
+# Nomor PKS tanpa spasi dan huruf kecil. Dipakai indeks unik di bawah dan migrasi 0004.
+KUNCI_NOMOR_PKS_SQL = r"lower(regexp_replace(nomor_pks, '\s+', '', 'g'))"
+
+
 class Kontrak(Base):
     __tablename__ = "kontrak"
     __table_args__ = (
         UniqueConstraint("nomor_pks", name="uq_kontrak_nomor_pks"),
+        # Nomor yang hanya beda spasi atau huruf besar/kecil juga dianggap sama (kunci_nomor di routers/kontrak.py).
+        Index("uq_kontrak_nomor_pks_kunci", text(KUNCI_NOMOR_PKS_SQL), unique=True),
         CheckConstraint("tanggal_mulai <= tanggal_berakhir", name="ck_kontrak_tanggal"),
         CheckConstraint(f"nilai BETWEEN 0 AND {NILAI_MAKS}", name="ck_kontrak_nilai"),
         CheckConstraint(_pilihan("perpanjangan", PERPANJANGAN), name="ck_kontrak_perpanjangan"),

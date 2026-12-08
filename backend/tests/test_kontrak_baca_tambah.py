@@ -131,6 +131,13 @@ def test_nomor_pks_ganda_409(klien, token_wahyu, folder_berkas):
     assert len(isi_folder(folder_berkas)) == 1
 
 
+def test_nomor_pks_beda_spasi_atau_kapital_tetap_ganda_409(klien, token_wahyu, folder_berkas):
+    buat_kontrak(klien, token_wahyu)
+    nomor = " " + ISIAN["nomorPks"].lower().replace("/", " / ") + " "
+    r = kirim_kontrak(klien, token_wahyu, {**ISIAN, "nama": "Kontrak Contoh Lain", "nomorPks": nomor})
+    assert r.status_code == 409 and r.json()["kode"] == "NOMOR_PKS_DIPAKAI"
+
+
 def test_gagal_simpan_tidak_meninggalkan_berkas(klien, token_wahyu, folder_berkas, db, monkeypatch):
     from fastapi.testclient import TestClient
 
