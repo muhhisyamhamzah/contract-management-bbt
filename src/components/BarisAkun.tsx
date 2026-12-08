@@ -62,7 +62,7 @@ function BarisAkun({ akun, diriSendiri, mengaktifkan = false, onResetSandi, onUb
         )}
       </span>
 
-      <span className="flex flex-none items-center gap-2 max-sm:w-full max-sm:pl-15">
+      <span className="flex flex-none items-center gap-2 max-sm:w-full min-[360px]:max-sm:pl-15">
         {/* aria-live: perubahan Nonaktif → Mengaktifkan… → Aktif dibacakan pembaca layar. */}
         <span
           aria-live="polite"

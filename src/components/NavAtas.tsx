@@ -7,6 +7,7 @@
 // Di desktop satu baris. Tablet dan laptop kecil (768–1279px): menu di baris kedua dalam pil.
 // HP (di bawah 768px, 8 Des 2026): menu burger. Pil hanya berisi logo, lonceng, dan tombol menu; daftar menu dan
 // "Tambah kontrak" terbuka di bawahnya. Tertutup saat menu dipilih, pindah halaman, Escape, atau klik di luar.
+// HP sempit (di bawah 390px): nama aplikasi dua baris (Contract / Management), supaya lonceng dan tombol menu tetap muat.
 // Tidak ada sidebar (supaya berbeda dari Sismon).
 
 import { useEffect, useRef, useState } from 'react'
@@ -123,15 +124,15 @@ function NavAtas() {
       className="relative z-20 rounded-[20px] border border-garis bg-white py-2 pr-1.5 pl-3 shadow-pil md:rounded-[22px] md:pr-2 md:pl-5"
     >
       <div className="flex min-h-12 items-center gap-2 md:gap-3 xl:gap-5">
-        <Link to="/" className="flex min-h-11 min-w-0 flex-none items-center gap-2 text-judul no-underline hover:text-judul md:gap-3">
+        <Link to="/" className="flex min-h-11 min-w-0 flex-initial items-center gap-2 text-judul no-underline hover:text-judul md:gap-3">
           <img
             src="/logo-bbt.png"
             alt="Badan Bank Tanah"
             width={1160}
             height={464}
-            className="block h-[26px] w-auto md:h-10"
+            className="block h-[26px] w-auto flex-none md:h-10"
           />
-          <span className="border-l border-garis pl-2 text-[13px] font-extrabold tracking-[-0.02em] whitespace-nowrap md:pl-3 md:text-[17px]">
+          <span className="min-w-0 border-l border-garis pl-2 text-[13px] leading-[1.15] font-extrabold tracking-[-0.02em] min-[390px]:whitespace-nowrap md:pl-3 md:text-[17px]">
             Contract Management
           </span>
           <span className="sr-only">, ke Beranda</span>
