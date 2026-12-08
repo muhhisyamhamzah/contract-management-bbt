@@ -4,7 +4,7 @@ Dijalankan backend sendiri pukul 08.30 WIB, Senin sampai Jumat (app/jadwal_pengi
     cd backend && .venv/bin/python kirim_pengingat.py
 
 Aturan:
-- Pengingat dikirim ke semua akun aktif. Email ke email pengingat pribadi kalau ada, kalau tidak ke email kantor.
+- Pengingat dikirim ke semua akun aktif. Email ke email kantor, ditambah email pengingat pribadi kalau diisi.
   Web Push hanya ke browser yang sudah mengizinkan (tabel langganan_push).
 - Hanya tahap TERBARU per kontrak yang dikirim (sama dengan lonceng), jadi jalan pertama tidak menumpuk 3+2+1.
 - Satu baris pengingat_terkirim diklaim dulu (INSERT, unik), baru dikirim. Cron yang jalan dua kali atau bersamaan

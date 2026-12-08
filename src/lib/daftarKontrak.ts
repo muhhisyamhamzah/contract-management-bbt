@@ -28,7 +28,6 @@ export function bacaUrutan(teks: string | null): Urutan {
   return teks && teks in LABEL_URUTAN ? (teks as Urutan) : 'berakhir'
 }
 
-
 /** Pilihan jumlah baris per halaman di tabel Kontrak. Yang pertama adalah bawaan. */
 export const PILIHAN_PER_HALAMAN = [10, 25, 50, 100]
 
