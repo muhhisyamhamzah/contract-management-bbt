@@ -15,9 +15,9 @@ function IsianTanggal({ value, onChange, onBlur, ...props }: Props) {
   // Nilai awal dipakai sekali. defaultValue yang berubah tiap render juga ditulis ulang oleh React.
   const [awal] = useState(value)
   const terbaru = useRef(value)
-  terbaru.current = value
 
   useEffect(() => {
+    terbaru.current = value
     const kotak = ref.current
     if (kotak) samakanIsianTanggal(kotak, value, document.activeElement === kotak)
   }, [value])
