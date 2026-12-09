@@ -76,7 +76,8 @@ sleep 10 && curl -s 127.0.0.1:8001/api/cek                  # {"status":"ok"}
 - [ ] Unggahan file **26 MB** ditolak dengan pesan "Ukuran file melebihi 25 MB."
 - [ ] Pratinjau PKS di halaman Detail bisa dibuka. Tautan di DevTools → Network harus diawali `https://<ALAMAT>`, **bukan** `127.0.0.1`.
 - [ ] Buka `https://<ALAMAT>/kontrak` langsung lalu tekan muat ulang. Yang muncul harus halaman Kontrak, **bukan 404**.
-- [ ] Di Profil, izinkan notifikasi lalu tekan "Kirim uji". Notifikasi harus muncul di laptop.
+- [ ] Di Profil, izinkan notifikasi di perangkat. Tidak ada tombol "Kirim uji": notifikasi uji dikirim dari server
+      dengan `kirim_push` (app/kirim_push.py) ke langganan akun admin. Notifikasi harus muncul di laptop.
 - [ ] Sismon masih normal.
 - [ ] Hapus kontrak uji.
 
@@ -95,6 +96,9 @@ sleep 10 && curl -s 127.0.0.1:8001/api/cek                  # {"status":"ok"}
       `sudo journalctl -u kontrak --since today | grep Pengingat`
       Harus muncul satu baris "Pengingat <tanggal>: …".
 - [ ] Kabari Bang Reza dan Pak Wahyu bahwa website sudah bisa dipakai, sertakan alamatnya.
+- [ ] Email pengingat: minta ke IT satu akun pengirim dan server SMTP. Isi `EMAIL=smtp` dan `SMTP_*` di `.env`
+      server, restart, lalu kirim satu email uji. Server kantor hanya tembus ke `webmail.banktanah.id` lewat port 25
+      (587 dan 465 tertutup dari server ini; dicek 9 Des 2026).
 
 ---
 
