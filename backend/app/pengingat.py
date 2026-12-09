@@ -8,6 +8,7 @@ import calendar
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from html import escape
 from typing import Literal
 
 from app.config import pengaturan
@@ -79,3 +80,74 @@ def susun_email(nama: str, daftar: list[Notifikasi]) -> tuple[str, str]:
     if pengaturan.daftar_asal:
         baris.append(pengaturan.daftar_asal[0])
     return subjek, "\n".join(baris)
+
+
+# --- Email HTML (Hisyam 9 Des 2026: "buatkan lebih rapi") ---
+# Tabel dan gaya langsung di tiap elemen: cara yang paling aman di Gmail, Outlook, dan Zimbra kantor.
+# Warna dari src/index.css: judul #13254F, aksi #2B4C9B, segera (kuning) untuk pengingat, lewat (merah) untuk lewat.
+# Isinya sama dengan versi teks (susun_email); teks tetap ikut dikirim untuk aplikasi yang tidak menampilkan HTML.
+
+_HURUF = "Arial, Helvetica, sans-serif"
+_WARNA_LABEL = {"pengingat": ("#FBF0D3", "#7A5700"), "lewat": ("#F9DDD5", "#8C2410")}
+
+
+def _baris_html(n: Notifikasi, alamat: str | None) -> str:
+    latar, teks = _WARNA_LABEL[n.jenis]
+    detail = (
+        f'<a href="{escape(alamat)}/kontrak/{n.kontrak_id}" style="color:#2B4C9B;font-weight:bold;'
+        f'text-decoration:none;font-size:14px;">Lihat detail kontrak &rarr;</a>'
+        if alamat else ""
+    )
+    return f"""<tr><td style="padding:0 0 12px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E4E7EF;border-radius:10px;">
+<tr><td style="padding:16px 18px;font-family:{_HURUF};">
+<span style="display:inline-block;background:{latar};color:{teks};font-size:12px;font-weight:bold;padding:4px 10px;border-radius:999px;">{escape(n.judul)}</span>
+<p style="margin:10px 0 4px 0;font-size:15px;line-height:22px;color:#1A2142;">{escape(n.isi)}</p>
+<p style="margin:0 0 {10 if detail else 0}px 0;font-size:13px;color:#59627D;">{"Berakhir" if n.jenis == "lewat" else "Tanggal pengingat"}: {format_tanggal(n.tanggal)}</p>
+{detail}
+</td></tr></table>
+</td></tr>"""
+
+
+def susun_email_html(nama: str, daftar: list[Notifikasi], alamat: str | None) -> str:
+    """Versi HTML email pengingat. `alamat` = alamat website (tanpa / di akhir); kosong = tanpa tautan."""
+    alamat = alamat.rstrip("/") if alamat else None
+    jumlah = f"{len(daftar)} kontrak perlu diurus"
+    logo = (
+        f'<img src="{escape(alamat)}/logo-bbt.png" width="120" height="48" alt="Bank Tanah" '
+        f'style="display:block;border:0;height:48px;width:120px;">'
+        if alamat else f'<span style="font-size:16px;font-weight:bold;color:#13254F;">{NAMA_APLIKASI}</span>'
+    )
+    tombol = (
+        f"""<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0 0;"><tr>
+<td style="background:#2B4C9B;border-radius:8px;">
+<a href="{escape(alamat)}/" style="display:inline-block;padding:12px 22px;font-family:{_HURUF};font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Buka {NAMA_APLIKASI}</a>
+</td></tr></table>"""
+        if alamat else ""
+    )
+    baris = "\n".join(_baris_html(n, alamat) for n in daftar)
+    return f"""<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pengingat kontrak</title></head>
+<body style="margin:0;padding:0;background:#F1F3F8;">
+<div style="display:none;max-height:0;overflow:hidden;">{jumlah}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F3F8;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;border:1px solid #E4E7EF;border-radius:12px;">
+<tr><td style="padding:20px 28px;border-bottom:1px solid #ECEEF3;font-family:{_HURUF};">{logo}</td></tr>
+<tr><td style="padding:24px 28px 8px 28px;font-family:{_HURUF};">
+<h1 style="margin:0 0 6px 0;font-size:22px;line-height:28px;color:#13254F;">Pengingat kontrak</h1>
+<p style="margin:0 0 4px 0;font-size:15px;color:#1A2142;">Halo {escape(nama)},</p>
+<p style="margin:0 0 18px 0;font-size:15px;line-height:22px;color:#1A2142;">Ada <strong>{jumlah}</strong>. Kontrak berikut perlu diperpanjang, diadendum, atau ditandai selesai:</p>
+</td></tr>
+<tr><td style="padding:0 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+{baris}
+</table></td></tr>
+<tr><td style="padding:8px 28px 28px 28px;font-family:{_HURUF};">
+<p style="margin:0;font-size:14px;line-height:21px;color:#59627D;">Masuk dengan email kantor untuk melihat rinciannya.</p>
+{tombol}
+</td></tr>
+</table>
+<p style="margin:16px 0 0 0;max-width:600px;font-family:{_HURUF};font-size:12px;line-height:18px;color:#59627D;">Email ini dikirim otomatis oleh {NAMA_APLIKASI}. Mohon tidak membalas email ini.</p>
+</td></tr></table>
+</body></html>"""

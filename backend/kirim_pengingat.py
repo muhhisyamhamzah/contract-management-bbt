@@ -30,7 +30,7 @@ from app.kirim_email import GagalKirim
 from app.kirim_email import kirim_email as kirim_email_asli
 from app.kirim_push import kirim_push as kirim_push_asli
 from app.models import Akun, Kontrak, LanggananPush, PengingatTerkirim
-from app.pengingat import Notifikasi, susun_email, susun_notifikasi
+from app.pengingat import Notifikasi, susun_email, susun_email_html, susun_notifikasi
 
 log = logging.getLogger("kirim_pengingat")
 
@@ -78,7 +78,7 @@ def alamat_email(akun: Akun) -> list[str]:
 def jalankan(
     db: Session,
     hari_ini: date,
-    kirim_email: Callable[[str, str, str], None] = kirim_email_asli,
+    kirim_email: Callable[..., None] = kirim_email_asli,
     kirim_push: Callable[..., str] = kirim_push_asli,
     email_aktif: bool | None = None,
 ) -> Laporan:
@@ -100,10 +100,11 @@ def jalankan(
             # Email kantor, lalu email pribadi kalau diisi (Hisyam 8 Des 2026: kedua alamat sekaligus).
             # Klaim hanya dilepas kalau semua alamat gagal; kalau tidak, alamat yang sudah menerima akan dikirimi lagi.
             subjek, isi = susun_email(akun.nama, lonceng)
+            html = susun_email_html(akun.nama, lonceng, pengaturan.daftar_asal[0] if pengaturan.daftar_asal else None)
             terkirim = 0
             for ke in alamat_email(akun):
                 try:
-                    kirim_email(ke, subjek, isi)
+                    kirim_email(ke, subjek, isi, html=html)
                     terkirim += 1
                 except GagalKirim as e:
                     log.warning("%s", e)

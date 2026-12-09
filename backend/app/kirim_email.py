@@ -21,7 +21,8 @@ class GagalKirim(Exception):
     """Email tidak terkirim. Pesannya tidak memuat sandi SMTP."""
 
 
-def kirim_email(ke: str, subjek: str, isi: str, p: Pengaturan = pengaturan) -> None:
+def kirim_email(ke: str, subjek: str, isi: str, p: Pengaturan = pengaturan, *, html: str | None = None) -> None:
+    """`html` diisi: dikirim sebagai versi tampilan, `isi` tetap ikut sebagai teks biasa (multipart/alternative)."""
     if p.email == "log":
         log.info("Email (mode log) ke %s: %s", ke, subjek)
         return
@@ -30,6 +31,8 @@ def kirim_email(ke: str, subjek: str, isi: str, p: Pengaturan = pengaturan) -> N
     pesan["To"] = ke
     pesan["Subject"] = subjek
     pesan.set_content(isi)
+    if html:
+        pesan.add_alternative(html, subtype="html")
     # Sertifikat server SMTP wajib diperiksa. Bawaan smtplib TIDAK memeriksanya, sehingga sandi SMTP bisa dicuri
     # siapa pun yang menyamar sebagai server di jaringan.
     konteks = ssl.create_default_context()

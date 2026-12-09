@@ -98,3 +98,13 @@ def test_tls_memeriksa_sertifikat_server(monkeypatch):
     monkeypatch.setattr(modul.smtplib, "SMTP_SSL", ssl_tiruan)
     kirim_email("wahyu@contoh.id", "S", "I", _p(smtp_port=465))
     assert konteks["ssl"].verify_mode == ssl.CERT_REQUIRED
+
+
+def test_html_dikirim_bersama_teks_biasa(monkeypatch):
+    # Teks biasa tetap ada untuk aplikasi email yang tidak menampilkan HTML.
+    monkeypatch.setattr(modul.smtplib, "SMTP", SmtpTiruan)
+    kirim_email("wahyu@contoh.id", "S", "Isi teks", _p(), html="<p>Isi HTML</p>")
+    pesan = SmtpTiruan.terakhir.pesan
+    assert pesan.get_content_type() == "multipart/alternative"
+    bagian = {b.get_content_type(): b.get_content().strip() for b in pesan.iter_parts()}
+    assert bagian == {"text/plain": "Isi teks", "text/html": "<p>Isi HTML</p>"}

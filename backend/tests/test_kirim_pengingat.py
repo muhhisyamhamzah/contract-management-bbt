@@ -21,10 +21,11 @@ class Kotak:
         self.email_gagal = False
         self.hasil_push = "terkirim"
 
-    def kirim_email(self, ke, subjek, isi):
+    def kirim_email(self, ke, subjek, isi, html=None):
         if self.email_gagal:
             raise GagalKirim("SMTP mati")
         self.email.append((ke, subjek, isi))
+        self.html = html
 
     def kirim_push(self, langganan, judul, isi, url):
         self.push.append((langganan.endpoint, judul, isi, url))
@@ -97,10 +98,10 @@ def test_satu_alamat_gagal_yang_lain_tetap_terkirim_dan_tidak_diulang(db, buat_a
     simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
     asli = kotak.kirim_email
 
-    def gagal_ke_pribadi(ke, subjek, isi):
+    def gagal_ke_pribadi(ke, subjek, isi, html=None):
         if ke == "wahyu.pribadi@contoh.id":
             raise GagalKirim("kotak masuk penuh")
-        asli(ke, subjek, isi)
+        asli(ke, subjek, isi, html=html)
 
     kotak.kirim_email = gagal_ke_pribadi
     lap = _jalan(db, kotak)
@@ -216,3 +217,10 @@ def test_mode_log_tidak_mengklaim_email_supaya_smtp_nanti_tetap_mengirim(db, bua
     assert lap.email == 0 and kotak.email == []
     assert db.scalars(select(PengingatTerkirim)).all() == []
     assert _jalan(db, kotak, date(2026, 11, 21)).email == 1
+
+
+def test_email_pengingat_dikirim_dengan_versi_html(db, buat_akun, kotak):
+    buat_akun()
+    simpan_kontrak(db, tanggal_berakhir=date(2026, 12, 13))
+    _jalan(db, kotak)
+    assert kotak.html and kotak.html.startswith("<!DOCTYPE html>")

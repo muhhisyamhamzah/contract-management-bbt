@@ -5,7 +5,7 @@ import pytest
 
 from app.format import format_tanggal
 from app.models import Kontrak
-from app.pengingat import TAHAP, geser_bulan, susun_email, susun_notifikasi
+from app.pengingat import TAHAP, geser_bulan, susun_email, susun_email_html, susun_notifikasi
 
 
 def _k(id=7, akhir=date(2026, 12, 13), selesai=False, nama="Jasa Contoh Kebersihan"):
@@ -67,3 +67,32 @@ def test_isi_email_sama_dengan_contoh_di_website():
     assert '- Pengingat 1 bulan (13 November 2026): "Jasa Contoh Kebersihan" habis 13 Desember 2026.' in baris
     assert "Buka Contract Management BBT dan masuk dengan email kantor untuk melihat rinciannya." in baris
     assert baris[-1].startswith("http")
+
+
+# --- Email HTML (Hisyam 9 Des 2026: "buatkan lebih rapi") ---
+
+
+def test_email_html_berisi_sapaan_tiap_kontrak_dan_tautan_detail():
+    daftar = susun_notifikasi([_k(id=7), _k(id=9, akhir=date(2026, 11, 1), nama="Sewa Gedung")], date(2026, 11, 20))
+    html = susun_email_html("Wahyu Contoh", daftar, "https://kontrak.contoh.id")
+    assert html.startswith("<!DOCTYPE html>")
+    assert "Halo Wahyu Contoh," in html
+    assert "Pengingat 1 bulan" in html and "Kontrak sudah lewat" in html
+    assert "Jasa Contoh Kebersihan" in html and "13 Desember 2026" in html
+    assert 'href="https://kontrak.contoh.id/kontrak/7"' in html
+    assert 'href="https://kontrak.contoh.id/kontrak/9"' in html
+    assert 'href="https://kontrak.contoh.id/"' in html  # tombol buka website
+    assert "Email ini dikirim otomatis" in html and "Mohon tidak membalas" in html
+
+
+def test_email_html_nama_kontrak_di_escape():
+    daftar = susun_notifikasi([_k(nama='<script>alert(1)</script> & "Gedung"')], date(2026, 11, 20))
+    html = susun_email_html("Budi <b>", daftar, "https://kontrak.contoh.id")
+    assert "<script>" not in html and "<b>" not in html
+    assert "&lt;script&gt;" in html and "Budi &lt;b&gt;" in html
+
+
+def test_email_html_tanpa_alamat_website_tidak_ada_tautan():
+    html = susun_email_html("Wahyu", susun_notifikasi([_k()], date(2026, 11, 20)), None)
+    assert "href=" not in html
+    assert "Jasa Contoh Kebersihan" in html
