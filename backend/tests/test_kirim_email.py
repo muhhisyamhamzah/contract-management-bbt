@@ -108,3 +108,19 @@ def test_html_dikirim_bersama_teks_biasa(monkeypatch):
     assert pesan.get_content_type() == "multipart/alternative"
     bagian = {b.get_content_type(): b.get_content().strip() for b in pesan.iter_parts()}
     assert bagian == {"text/plain": "Isi teks", "text/html": "<p>Isi HTML</p>"}
+
+
+def test_logo_dilampirkan_kalau_html_memakai_cid(monkeypatch):
+    monkeypatch.setattr(modul.smtplib, "SMTP", SmtpTiruan)
+    kirim_email("wahyu@contoh.id", "S", "Isi", _p(), html='<img src="cid:logo-bbt">')
+    pesan = SmtpTiruan.terakhir.pesan
+    gambar = [b for b in pesan.walk() if b.get_content_type() == "image/png"]
+    assert len(gambar) == 1
+    assert gambar[0]["Content-ID"] == "<logo-bbt>"
+    assert gambar[0].get_content()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_tanpa_cid_tidak_ada_lampiran(monkeypatch):
+    monkeypatch.setattr(modul.smtplib, "SMTP", SmtpTiruan)
+    kirim_email("wahyu@contoh.id", "S", "Isi", _p(), html="<p>tanpa logo</p>")
+    assert not [b for b in SmtpTiruan.terakhir.pesan.walk() if b.get_content_maintype() == "image"]

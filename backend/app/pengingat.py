@@ -113,10 +113,10 @@ def susun_email_html(nama: str, daftar: list[Notifikasi], alamat: str | None) ->
     """Versi HTML email pengingat. `alamat` = alamat website (tanpa / di akhir); kosong = tanpa tautan."""
     alamat = alamat.rstrip("/") if alamat else None
     jumlah = f"{len(daftar)} kontrak perlu diurus"
+    # Logo dilampirkan di email (cid), bukan diambil dari website: Gmail gagal memuatnya dari luar (9 Des 2026).
     logo = (
-        f'<img src="{escape(alamat)}/logo-bbt.png" width="120" height="48" alt="Bank Tanah" '
-        f'style="display:block;border:0;height:48px;width:120px;">'
-        if alamat else f'<span style="font-size:16px;font-weight:bold;color:#13254F;">{NAMA_APLIKASI}</span>'
+        '<img src="cid:logo-bbt" width="120" height="48" alt="Badan Bank Tanah" '
+        'style="display:block;border:0;height:48px;width:120px;">'
     )
     tombol = (
         f"""<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0 0;"><tr>

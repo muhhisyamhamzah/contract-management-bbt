@@ -96,3 +96,10 @@ def test_email_html_tanpa_alamat_website_tidak_ada_tautan():
     html = susun_email_html("Wahyu", susun_notifikasi([_k()], date(2026, 11, 20)), None)
     assert "href=" not in html
     assert "Jasa Contoh Kebersihan" in html
+
+
+def test_email_html_logo_ditempel_bukan_diambil_dari_internet():
+    # Gmail gagal memuat logo dari kontrak.banktanah.id (9 Des 2026): logo dilampirkan di email (cid).
+    html = susun_email_html("Wahyu", susun_notifikasi([_k()], date(2026, 11, 20)), "https://kontrak.contoh.id")
+    assert 'src="cid:logo-bbt"' in html
+    assert "logo-bbt.png" not in html

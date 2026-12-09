@@ -9,10 +9,14 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
+from pathlib import Path
 
 from app.config import Pengaturan, pengaturan
 
 log = logging.getLogger(__name__)
+
+# Salinan kecil public/logo-bbt.png (240x96) untuk email HTML.
+LOGO = Path(__file__).parent / "aset" / "logo-email.png"
 
 NAMA_PENGIRIM = "Contract Management BBT"
 
@@ -33,6 +37,9 @@ def kirim_email(ke: str, subjek: str, isi: str, p: Pengaturan = pengaturan, *, h
     pesan.set_content(isi)
     if html:
         pesan.add_alternative(html, subtype="html")
+        if "cid:logo-bbt" in html:
+            # Logo ikut di dalam email, jadi tampil walau aplikasi email memblokir gambar dari internet.
+            pesan.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid="<logo-bbt>")
     # Sertifikat server SMTP wajib diperiksa. Bawaan smtplib TIDAK memeriksanya, sehingga sandi SMTP bisa dicuri
     # siapa pun yang menyamar sebagai server di jaringan.
     konteks = ssl.create_default_context()
